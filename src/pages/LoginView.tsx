@@ -216,6 +216,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ onSignIn, error }) => {
                       <span>Buka Pengaturan Authorized Domains Firebase</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
+                    <p className="text-[11px] text-[#3C5D68] dark:text-[#96B5AF] leading-relaxed font-normal">
+                      Jika proyek <code className="font-mono">{firebaseProjectId}</code> tidak bisa
+                      diubah (proyek bawaan Starter Tier AI Studio), Anda dapat menghubungkan proyek
+                      Firebase pribadi melalui Environment Variables{' '}
+                      <code className="font-mono">VITE_FIREBASE_*</code> di Vercel atau meng-upgrade
+                      proyek tersebut di Google Cloud Console.
+                    </p>
                   </>
                 ) : (
                   <p>{formError || error}</p>
