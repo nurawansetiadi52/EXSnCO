@@ -23,6 +23,9 @@ const KokurikulerView = lazy(() =>
 const ReportsView = lazy(() =>
   import('./pages/ReportsView').then((m) => ({ default: m.ReportsView }))
 );
+const ResetTrialDataView = lazy(() =>
+  import('./pages/ResetTrialDataView').then((m) => ({ default: m.ResetTrialDataView }))
+);
 const SettingsView = lazy(() =>
   import('./pages/SettingsView').then((m) => ({ default: m.SettingsView }))
 );
@@ -50,7 +53,7 @@ import {
   removeExtracurricular,
   removeStudent,
   removeStudentsBatch,
-  resetAllInputDataByAdmin,
+  resetTrialDataBySuperAdmin,
   saveExtracurricular,
   saveStudent,
   seedSampleSchoolData,
@@ -81,8 +84,10 @@ import {
   canCreateExtracurricular,
   canManageAllExtracurriculars,
   canManageMasterStudents,
+  canResetTrialData,
   canWriteEkskulGrading,
   getRoleDisplayLabel,
+  isAdminRole,
   isPembinaOfEkskul,
 } from './utils/rbac';
 import {
@@ -140,7 +145,7 @@ function AppShell() {
   const loadWorkspaceData = useCallback(async (profile: UserProfile) => {
     setLoadingData(true);
     try {
-      const isAdmin = profile.role === 'admin';
+      const isAdmin = isAdminRole(profile.role);
       const canViewAllAssignments =
         isAdmin ||
         (profile.isApprovedStaff &&
@@ -274,11 +279,11 @@ function AppShell() {
     return periods.find((p) => p.isActive) || periods[0] || DEFAULT_PERIOD;
   }, [periods]);
 
-  const canPreviewRoles = userProfile?.role === 'admin';
+  const canPreviewRoles = userProfile ? isAdminRole(userProfile.role) : false;
 
   const effectiveUser = useMemo<UserProfile | null>(() => {
     if (!userProfile) return null;
-    if (!previewConfig || userProfile.role !== 'admin') return userProfile;
+    if (!previewConfig || !isAdminRole(userProfile.role)) return userProfile;
 
     const selectedStudentId =
       previewConfig.previewStudentId ||
@@ -289,6 +294,9 @@ function AppShell() {
 
     if (previewConfig.mode === 'user' && previewConfig.targetUser) {
       const target = previewConfig.targetUser;
+      if (target.role === 'super_admin' && userProfile.role !== 'super_admin') {
+        return userProfile;
+      }
       return {
         ...target,
         studentId: target.role === 'siswa' ? matchedStudent?.id || target.studentId : '',
@@ -296,9 +304,17 @@ function AppShell() {
     }
 
     const simulatedRole = previewConfig.role;
+    if (simulatedRole === 'super_admin' && userProfile.role !== 'super_admin') {
+      return userProfile;
+    }
+
     const simulatedName =
-      simulatedRole === 'admin'
+      simulatedRole === 'super_admin'
         ? userProfile.displayName
+        : simulatedRole === 'admin'
+        ? userProfile.role === 'admin'
+          ? userProfile.displayName
+          : 'Admin Sekolah (Pratinjau)'
         : simulatedRole === 'extracurricular_division'
         ? schoolSetting?.coordinatorName || 'Koordinator Ekstrakurikuler (Pratinjau)'
         : simulatedRole === 'national_curriculum_manager'
@@ -314,12 +330,12 @@ function AppShell() {
         ? schoolSetting?.coordinatorNbm || ''
         : simulatedRole === 'national_curriculum_manager'
         ? schoolSetting?.curriculumManagerNbm || ''
-        : simulatedRole === 'admin'
+        : simulatedRole === userProfile.role
         ? userProfile.nip
         : '';
 
     return {
-      uid: simulatedRole === 'admin' ? userProfile.uid : `preview_${simulatedRole}`,
+      uid: simulatedRole === userProfile.role ? userProfile.uid : `preview_${simulatedRole}`,
       email: userProfile.email,
       displayName: simulatedName,
       role: simulatedRole,
@@ -338,7 +354,7 @@ function AppShell() {
         previewConfig?.previewStudentId || effectiveUser.studentId || students[0]?.id || '';
       return students.find((s) => s.id === targetId) || null;
     }
-    if (effectiveUser.role === 'admin') {
+    if (isAdminRole(effectiveUser.role)) {
       return linkedStudent || students[0] || null;
     }
     return linkedStudent;
@@ -496,6 +512,10 @@ function AppShell() {
   const handleStartPreview = useCallback(
     (config: RolePreviewConfig) => {
       if (!canPreviewRoles) return;
+      if (config.role === 'super_admin' && userProfile?.role !== 'super_admin') {
+        notify('Hanya Super Admin yang dapat mempratinjau role Super Admin.');
+        return;
+      }
       if (!previewConfig) {
         prePreviewTabRef.current = activeTab;
       }
@@ -516,7 +536,7 @@ function AppShell() {
           : getRoleDisplayLabel(config.role);
       notify(`Mode pratinjau aktif: ${targetLabel}.`);
     },
-    [canPreviewRoles, previewConfig, activeTab, kokurikulerSubTab, notify]
+    [canPreviewRoles, userProfile?.role, previewConfig, activeTab, kokurikulerSubTab, notify]
   );
 
   const handleStopPreview = useCallback(() => {
@@ -528,8 +548,10 @@ function AppShell() {
     } else {
       setActiveTab('dashboard');
     }
-    notify('Pratinjau diakhiri. Kembali ke akun Admin Sekolah.');
-  }, [notify]);
+    notify(
+      `Pratinjau diakhiri. Kembali ke akun ${getRoleDisplayLabel(userProfile?.role || 'admin')}.`
+    );
+  }, [notify, userProfile?.role]);
 
   const handleRefreshCore = async () => {
     if (!userProfile) return;
@@ -586,6 +608,7 @@ function AppShell() {
   return (
     <Layout
       user={effectiveUser}
+      actorRole={userProfile.role}
       activeTab={activeTab}
       kokurikulerSubTab={kokurikulerSubTab}
       reportsSubTab={reportsSubTab}
@@ -647,7 +670,7 @@ function AppShell() {
               isDark={isDark}
               onNavigate={handleSelectTab}
               onSeedSampleData={async () => {
-                if (effectiveUser.role !== 'admin') return;
+                if (!isAdminRole(effectiveUser.role)) return;
                 await seedSampleSchoolData(
                   userProfile.uid,
                   userProfile.displayName,
@@ -835,14 +858,14 @@ function AppShell() {
                 activePeriod={activePeriod}
                 linkedStudent={previewTargetStudent}
                 enrollments={
-                  effectiveUser.role === 'admin' && students[0]
+                  isAdminRole(effectiveUser.role) && students[0]
                     ? effectiveEnrollments.filter((e) => e.studentId === students[0].id)
                     : effectiveEnrollments
                 }
                 extracurriculars={extracurriculars}
                 kokurikulerProjects={kokurikulerProjects}
                 kokurikulerAssessments={
-                  effectiveUser.role === 'admin' && students[0]
+                  isAdminRole(effectiveUser.role) && students[0]
                     ? effectiveKokurikulerAssessments.filter((a) => a.studentId === students[0].id)
                     : effectiveKokurikulerAssessments
                 }
@@ -856,31 +879,6 @@ function AppShell() {
               periods={periods}
               activePeriod={activePeriod}
               students={students}
-              canResetAllData={userProfile.role === 'admin' && effectiveUser.role === 'admin'}
-              dataCounts={{
-                students: students.length,
-                extracurriculars: extracurriculars.length,
-                enrollments: enrollments.length,
-                kokurikulerProjects: kokurikulerProjects.length,
-                kokurikulerAssessments: kokurikulerAssessments.length,
-                classes: classes.length,
-                subjects: subjects.length,
-                teacherAssignments: teacherAssignments.length,
-              }}
-              onResetAllInputData={
-                userProfile.role === 'admin' && effectiveUser.role === 'admin'
-                  ? async (scope: AdminResetScope) => {
-                      const summary = await resetAllInputDataByAdmin(userProfile, scope);
-                      await loadWorkspaceData(userProfile);
-                      notify(
-                        scope === 'all'
-                          ? `Reset total selesai: ${summary.totalDeleted} data input dihapus.`
-                          : `Reset nilai & presensi selesai: ${summary.totalDeleted} data penilaian/presensi dihapus.`
-                      );
-                      return summary;
-                    }
-                  : undefined
-              }
               onRefreshCore={handleRefreshCore}
               onPreviewUser={
                 canPreviewRoles
@@ -899,6 +897,36 @@ function AppShell() {
               onNotify={notify}
             />
           )}
+
+          {activeTab === 'reset_data' &&
+            canAccessTab(effectiveUser.role, 'reset_data') &&
+            canResetTrialData(userProfile) &&
+            canResetTrialData(effectiveUser) && (
+              <ResetTrialDataView
+                user={effectiveUser}
+                isSeeded={Boolean(schoolSetting?.seeded)}
+                dataCounts={{
+                  students: students.length,
+                  extracurriculars: extracurriculars.length,
+                  enrollments: enrollments.length,
+                  kokurikulerProjects: kokurikulerProjects.length,
+                  kokurikulerAssessments: kokurikulerAssessments.length,
+                  classes: classes.length,
+                  subjects: subjects.length,
+                  teacherAssignments: teacherAssignments.length,
+                }}
+                onResetTrialData={async (scope: AdminResetScope) => {
+                  const summary = await resetTrialDataBySuperAdmin(userProfile, scope);
+                  await loadWorkspaceData(userProfile);
+                  notify(
+                    scope === 'all'
+                      ? `Reset data uji coba selesai: ${summary.totalDeleted} dokumen dihapus.`
+                      : `Reset nilai & presensi uji coba selesai: ${summary.totalDeleted} dokumen dihapus.`
+                  );
+                  return summary;
+                }}
+              />
+            )}
         </Suspense>
       )}
 

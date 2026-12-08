@@ -16,6 +16,7 @@ import {
   getAccessibleExtracurriculars,
   getNormalizedAssignedClass,
   getRoleDisplayLabel,
+  isAdminRole,
 } from './rbac';
 
 export type KpiDomain = 'ekskul' | 'kokurikuler';
@@ -263,7 +264,10 @@ function finalizeReportObject(params: {
  * 1. LAPORAN KPI EKSTRAKURIKULER (PER ROLE)
  * ========================================================================== */
 
-function buildEkskulAdminReport(ctx: BuildRoleKpiInput): RoleKpiReport {
+function buildEkskulAdminReport(
+  ctx: BuildRoleKpiInput,
+  reportRole: UserRole = 'admin'
+): RoleKpiReport {
   const { period, students, extracurriculars, enrollments, staffUsers } = ctx;
   const activeStudents = students.filter((s) => s.status === 'Aktif');
   const studentBase = activeStudents.length > 0 ? activeStudents : students;
@@ -290,7 +294,7 @@ function buildEkskulAdminReport(ctx: BuildRoleKpiInput): RoleKpiReport {
   // 4. Otorisasi Staf Pengelola Ekskul (RBAC) (100%)
   const nonStudentStaff = staffUsers.filter((u) => u.role !== 'siswa');
   const approvedStaff = nonStudentStaff.filter(
-    (u) => u.role === 'admin' || u.isApprovedStaff
+    (u) => isAdminRole(u.role) || u.isApprovedStaff
   ).length;
   const staffPct =
     nonStudentStaff.length > 0 ? Math.round((approvedStaff / nonStudentStaff.length) * 100) : 0;
@@ -423,7 +427,7 @@ function buildEkskulAdminReport(ctx: BuildRoleKpiInput): RoleKpiReport {
 
   return finalizeReportObject({
     domain: 'ekskul',
-    role: 'admin',
+    role: reportRole,
     reportTitle: 'Laporan KPI Tata Kelola Ekstrakurikuler Sekolah',
     scopeDescription:
       'Mengukur cakupan partisipasi siswa, finalisasi e-Rapor ekskul, kesiapan pembina, otorisasi RBAC, dan kehadiran latihan.',
@@ -755,7 +759,7 @@ function buildEkskulSupervisorReport(ctx: BuildRoleKpiInput): RoleKpiReport {
 function buildEkskulPembinaReport(ctx: BuildRoleKpiInput): RoleKpiReport {
   const { user, period, extracurriculars, enrollments } = ctx;
   const coachedEkskuls =
-    user.role === 'admin'
+    isAdminRole(user.role)
       ? extracurriculars.filter((ek) => ek.isActive)
       : getAccessibleExtracurriculars(user, extracurriculars);
   const coachedIds = new Set(coachedEkskuls.map((ek) => ek.id));
@@ -890,7 +894,7 @@ function buildEkskulPembinaReport(ctx: BuildRoleKpiInput): RoleKpiReport {
     role: 'pembina',
     reportTitle: 'Laporan KPI Pembina Ekstrakurikuler',
     scopeDescription:
-      user.role === 'admin'
+      isAdminRole(user.role)
         ? `Simulasi KPI Pembina pada ${coachedEkskuls.length} unit ekstrakurikuler aktif.`
         : `Tercakup khusus pada ${coachedEkskuls.length} unit ekstrakurikuler yang Anda bina.`,
     period,
@@ -1196,7 +1200,10 @@ function buildEkskulStudentReport(ctx: BuildRoleKpiInput): RoleKpiReport {
  * 2. LAPORAN KPI KOKURIKULER (PER ROLE)
  * ========================================================================== */
 
-function buildKokurikulerAdminReport(ctx: BuildRoleKpiInput): RoleKpiReport {
+function buildKokurikulerAdminReport(
+  ctx: BuildRoleKpiInput,
+  reportRole: UserRole = 'admin'
+): RoleKpiReport {
   const { period, students, kokurikulerProjects, kokurikulerAssessments } = ctx;
   const activeStudents = students.filter((s) => s.status === 'Aktif');
   const studentBase = activeStudents.length > 0 ? activeStudents : students;
@@ -1332,7 +1339,7 @@ function buildKokurikulerAdminReport(ctx: BuildRoleKpiInput): RoleKpiReport {
 
   return finalizeReportObject({
     domain: 'kokurikuler',
-    role: 'admin',
+    role: reportRole,
     reportTitle: 'Laporan KPI Tata Kelola Kokurikuler Sekolah',
     scopeDescription:
       'Mengukur cakupan siswa lintas fase (A–C), kesiapan fasilitator, dan ketuntasan finalisasi e-Rapor Kokurikuler.',
@@ -1657,7 +1664,7 @@ function buildKokurikulerSupervisorReport(ctx: BuildRoleKpiInput): RoleKpiReport
 function buildKokurikulerPembinaReport(ctx: BuildRoleKpiInput): RoleKpiReport {
   const { user, period, kokurikulerProjects, kokurikulerAssessments } = ctx;
   const coachedProjects =
-    user.role === 'admin'
+    isAdminRole(user.role)
       ? kokurikulerProjects.filter((p) => p.periodId === period.id && p.isActive)
       : kokurikulerProjects.filter(
           (p) => p.periodId === period.id && isFacilitatorOfProject(user, p)
@@ -1777,7 +1784,7 @@ function buildKokurikulerPembinaReport(ctx: BuildRoleKpiInput): RoleKpiReport {
     role: 'pembina',
     reportTitle: 'Laporan KPI Fasilitator Kokurikuler (Pembina)',
     scopeDescription:
-      user.role === 'admin'
+      isAdminRole(user.role)
         ? `Simulasi KPI Fasilitator pada ${coachedProjects.length} projek kokurikuler aktif.`
         : `Tercakup khusus pada ${coachedProjects.length} projek kokurikuler yang Anda fasilitasi.`,
     period,
@@ -2091,8 +2098,9 @@ export function buildRoleKpiReport(input: BuildRoleKpiInput): RoleKpiReport {
   const activeRole = input.targetRole || input.user.role;
   if (input.domain === 'ekskul') {
     switch (activeRole) {
+      case 'super_admin':
       case 'admin':
-        return buildEkskulAdminReport(input);
+        return buildEkskulAdminReport(input, activeRole);
       case 'extracurricular_division':
         return buildEkskulCoordinatorReport(input);
       case 'national_curriculum_manager':
@@ -2109,8 +2117,9 @@ export function buildRoleKpiReport(input: BuildRoleKpiInput): RoleKpiReport {
   }
 
   switch (activeRole) {
+    case 'super_admin':
     case 'admin':
-      return buildKokurikulerAdminReport(input);
+      return buildKokurikulerAdminReport(input, activeRole);
     case 'extracurricular_division':
       return buildKokurikulerCoordinatorReport(input);
     case 'national_curriculum_manager':

@@ -1,4 +1,5 @@
 export type UserRole =
+  | 'super_admin'
   | 'admin'
   | 'extracurricular_division'
   | 'national_curriculum_manager'
@@ -260,7 +261,8 @@ export type ActiveTab =
   | 'grading'
   | 'reports'
   | 'student_portal'
-  | 'settings';
+  | 'settings'
+  | 'reset_data';
 
 export interface RolePreviewConfig {
   mode: 'role' | 'user';

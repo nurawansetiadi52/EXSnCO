@@ -444,7 +444,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
 
   const showSeedBanner =
-    user.role === 'admin' &&
+    (user.role === 'super_admin' || user.role === 'admin') &&
     !schoolSetting?.seeded &&
     extracurriculars.length === 0 &&
     students.length === 0;

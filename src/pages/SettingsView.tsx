@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Check, Eye, Lock, Plus, RotateCcw, ShieldCheck, X } from 'lucide-react';
+import { Check, Eye, Lock, Plus, ShieldCheck } from 'lucide-react';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { DEFAULT_SCHOOL_IDENTITY } from '../constants/school';
 import {
@@ -8,23 +8,10 @@ import {
   saveAcademicPeriod,
   saveSchoolSetting,
   updateUserAccessByAdmin,
-  type AdminResetScope,
-  type AdminResetSummary,
 } from '../services/firestoreService';
 import { AcademicPeriod, SchoolSetting, Student, UserProfile, UserRole } from '../types/domain';
 import { normalizeClassLabel } from '../utils/kokurikuler';
-import { ROLE_ACCESS_MATRIX } from '../utils/rbac';
-
-interface SettingsResetDataCounts {
-  students: number;
-  extracurriculars: number;
-  enrollments: number;
-  kokurikulerProjects: number;
-  kokurikulerAssessments: number;
-  classes: number;
-  subjects: number;
-  teacherAssignments: number;
-}
+import { isAdminRole, ROLE_ACCESS_MATRIX } from '../utils/rbac';
 
 interface SettingsViewProps {
   user: UserProfile;
@@ -32,9 +19,6 @@ interface SettingsViewProps {
   periods: AcademicPeriod[];
   activePeriod: AcademicPeriod;
   students: Student[];
-  canResetAllData?: boolean;
-  dataCounts?: SettingsResetDataCounts;
-  onResetAllInputData?: (scope: AdminResetScope) => Promise<AdminResetSummary>;
   onRefreshCore: () => Promise<void>;
   onPreviewUser?: (target: UserProfile) => void;
   onNotify: (msg: string) => void;
@@ -46,15 +30,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   periods,
   activePeriod,
   students,
-  canResetAllData = false,
-  dataCounts,
-  onResetAllInputData,
   onRefreshCore,
   onPreviewUser,
   onNotify,
 }) => {
-  const isAdmin = user.role === 'admin';
-  const showResetSection = isAdmin && canResetAllData && Boolean(onResetAllInputData);
+  const isAdmin = isAdminRole(user.role);
+  const actorIsSuperAdmin = user.role === 'super_admin';
 
   const [schoolName, setSchoolName] = useState(
     schoolSetting?.schoolName || DEFAULT_SCHOOL_IDENTITY.schoolName
@@ -90,13 +71,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const [staffList, setStaffList] = useState<UserProfile[]>([]);
   const [savingUid, setSavingUid] = useState<string | null>(null);
-
-  const [resetScope, setResetScope] = useState<AdminResetScope>('all');
-  const [resetModalOpen, setResetModalOpen] = useState(false);
-  const [resetConfirmText, setResetConfirmText] = useState('');
-  const [resettingData, setResettingData] = useState(false);
-  const [resetError, setResetError] = useState<string | null>(null);
-  const [lastResetSummary, setLastResetSummary] = useState<AdminResetSummary | null>(null);
 
   const availableClasses = useMemo(() => {
     const set = new Set<string>();
@@ -201,6 +175,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setSavingUid(target.uid);
     try {
       await updateUserAccessByAdmin(
+        user,
         target,
         role,
         isApprovedStaff,
@@ -248,33 +223,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       onNotify(`Hak akses ${target.displayName} berhasil diperbarui.`);
     } finally {
       setSavingUid(null);
-    }
-  };
-
-  const handleConfirmResetData = async () => {
-    if (!showResetSection || !onResetAllInputData) return;
-    if (resetConfirmText.trim().toUpperCase() !== 'RESET') {
-      setResetError('Ketik kata RESET dengan benar untuk melanjutkan.');
-      return;
-    }
-
-    setResettingData(true);
-    setResetError(null);
-    try {
-      const summary = await onResetAllInputData(resetScope);
-      setLastResetSummary(summary);
-      setResetModalOpen(false);
-      setResetConfirmText('');
-      if (isAdmin) {
-        const updatedUsers = await fetchAllUsers();
-        setStaffList(updatedUsers);
-      }
-    } catch (err) {
-      setResetError(
-        err instanceof Error ? err.message : 'Gagal mereset data input. Silakan coba lagi.'
-      );
-    } finally {
-      setResettingData(false);
     }
   };
 
@@ -625,6 +573,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     staff={staff}
                     students={students}
                     availableClasses={availableClasses}
+                    actorIsSuperAdmin={actorIsSuperAdmin}
                     busy={savingUid === staff.uid}
                     onUpdate={handleUpdateUser}
                     onPreview={onPreviewUser}
@@ -693,285 +642,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
-      {/* Admin-Only Reset Input Data Section */}
-      {showResetSection && (
-        <div className="sneat-card rounded-lg p-4 border border-rose-200 dark:border-rose-900/60">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-3">
-            <div className="flex items-start gap-2.5">
-              <div className="w-9 h-9 rounded-lg bg-rose-500/12 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400 flex items-center justify-center shrink-0 mt-0.5">
-                <RotateCcw className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-display font-semibold text-base text-[#172B36] dark:text-[#F1F6F4]">
-                    Reset Semua Input Data
-                  </h2>
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded bg-rose-500/12 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">
-                    Khusus Admin Sekolah
-                  </span>
-                </div>
-                <p className="text-xs text-[#3C5D68] dark:text-[#D9E8E2] mt-0.5">
-                  Menghapus seluruh data yang telah diinput pada sistem secara permanen. Akun
-                  pengguna, hak akses RBAC, identitas sekolah, dan periode tahun ajaran tetap
-                  dipertahankan.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {dataCounts && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3.5">
-              <div className="rounded-lg px-3 py-2 bg-[#F1F6F4] dark:bg-[#1F3845] border border-[#C2D5CE] dark:border-[#284756]">
-                <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF]">Peserta Didik</p>
-                <p className="text-sm font-bold tabular-nums text-[#172B36] dark:text-[#F1F6F4]">
-                  {dataCounts.students} siswa
-                </p>
-              </div>
-              <div className="rounded-lg px-3 py-2 bg-[#F1F6F4] dark:bg-[#1F3845] border border-[#C2D5CE] dark:border-[#284756]">
-                <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF]">
-                  Ekskul &amp; Input Nilai
-                </p>
-                <p className="text-sm font-bold tabular-nums text-[#172B36] dark:text-[#F1F6F4]">
-                  {dataCounts.extracurriculars} unit · {dataCounts.enrollments} nilai
-                </p>
-              </div>
-              <div className="rounded-lg px-3 py-2 bg-[#F1F6F4] dark:bg-[#1F3845] border border-[#C2D5CE] dark:border-[#284756]">
-                <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF]">
-                  Kokurikuler &amp; Nilai
-                </p>
-                <p className="text-sm font-bold tabular-nums text-[#172B36] dark:text-[#F1F6F4]">
-                  {dataCounts.kokurikulerProjects} kegiatan · {dataCounts.kokurikulerAssessments} nilai
-                </p>
-              </div>
-              <div className="rounded-lg px-3 py-2 bg-[#F1F6F4] dark:bg-[#1F3845] border border-[#C2D5CE] dark:border-[#284756]">
-                <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF]">
-                  Kelas, Mapel &amp; Tugas
-                </p>
-                <p className="text-sm font-bold tabular-nums text-[#172B36] dark:text-[#F1F6F4]">
-                  {dataCounts.classes + dataCounts.subjects + dataCounts.teacherAssignments} entri
-                </p>
-              </div>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
-            <label
-              className={`flex items-start gap-2.5 p-3 rounded-lg border cursor-pointer transition-colors ${
-                resetScope === 'all'
-                  ? 'border-rose-500 bg-rose-50/70 dark:bg-rose-950/25 dark:border-rose-500/70'
-                  : 'border-[#C2D5CE] dark:border-[#284756] hover:bg-[#F1F6F4] dark:hover:bg-[#1F3845]'
-              }`}
-            >
-              <input
-                type="radio"
-                name="adminResetScope"
-                value="all"
-                checked={resetScope === 'all'}
-                onChange={() => setResetScope('all')}
-                className="mt-0.5 accent-rose-600"
-              />
-              <div className="text-xs">
-                <p className="font-semibold text-[#172B36] dark:text-[#F1F6F4]">
-                  Reset Semua Data Input (Total)
-                </p>
-                <p className="text-[#3C5D68] dark:text-[#D9E8E2] mt-0.5 leading-relaxed">
-                  Hapus seluruh data siswa, kelas, mapel, penugasan guru, unit ekskul, presensi,
-                  nilai ekskul, kegiatan kokurikuler, dan penilaian kokurikuler.
-                </p>
-              </div>
-            </label>
-
-            <label
-              className={`flex items-start gap-2.5 p-3 rounded-lg border cursor-pointer transition-colors ${
-                resetScope === 'assessments_only'
-                  ? 'border-rose-500 bg-rose-50/70 dark:bg-rose-950/25 dark:border-rose-500/70'
-                  : 'border-[#C2D5CE] dark:border-[#284756] hover:bg-[#F1F6F4] dark:hover:bg-[#1F3845]'
-              }`}
-            >
-              <input
-                type="radio"
-                name="adminResetScope"
-                value="assessments_only"
-                checked={resetScope === 'assessments_only'}
-                onChange={() => setResetScope('assessments_only')}
-                className="mt-0.5 accent-rose-600"
-              />
-              <div className="text-xs">
-                <p className="font-semibold text-[#172B36] dark:text-[#F1F6F4]">
-                  Reset Nilai, Presensi &amp; Peserta Kegiatan Saja
-                </p>
-                <p className="text-[#3C5D68] dark:text-[#D9E8E2] mt-0.5 leading-relaxed">
-                  Hapus seluruh input nilai ekskul, sesi presensi, dan penilaian kokurikuler,
-                  namun tetap pertahankan master siswa, unit ekskul, dan kegiatan kokurikuler.
-                </p>
-              </div>
-            </label>
-          </div>
-
-          {lastResetSummary && (
-            <div className="mb-3 rounded-lg px-3.5 py-2.5 bg-[#D9E8E2] dark:bg-[#114C5A] border border-[#9CB8AE] dark:border-[#3A6173] text-xs text-[#114C5A] dark:text-[#F1F6F4]">
-              <p className="font-semibold">
-                Reset berhasil dijalankan ({lastResetSummary.totalDeleted} total dokumen dihapus).
-              </p>
-              <p className="mt-0.5 text-[11px] opacity-90">
-                Rincian: {lastResetSummary.deletedEnrollments} nilai ekskul ·{' '}
-                {lastResetSummary.deletedSessions} sesi &amp;{' '}
-                {lastResetSummary.deletedSessionEntries} entri presensi ·{' '}
-                {lastResetSummary.deletedKokurikulerAssessments} nilai kokurikuler
-                {lastResetSummary.scope === 'all'
-                  ? ` · ${lastResetSummary.deletedExtracurriculars} unit ekskul · ${lastResetSummary.deletedKokurikulerProjects} kegiatan kokurikuler · ${lastResetSummary.deletedStudents} siswa`
-                  : ''}
-                .
-              </p>
-            </div>
-          )}
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#C2D5CE] dark:border-[#284756]">
-            <p className="text-[11px] text-[#3C5D68] dark:text-[#96B5AF]">
-              Tindakan ini tidak dapat dibatalkan setelah dikonfirmasi. Pastikan Anda telah mengekspor
-              rekap laporan apabila masih diperlukan.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setResetConfirmText('');
-                setResetError(null);
-                setResetModalOpen(true);
-              }}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer shrink-0"
-            >
-              <AlertTriangle className="w-3.5 h-3.5" />
-              <span>
-                {resetScope === 'all'
-                  ? 'Reset Semua Data Input'
-                  : 'Reset Nilai & Presensi'}
-              </span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Confirmation Modal for Admin Reset */}
-      {showResetSection && resetModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="reset-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1F28]/75 backdrop-blur-[2px] p-4"
-          onClick={() => {
-            if (!resettingData) setResetModalOpen(false);
-          }}
-        >
-          <div
-            className="w-full max-w-lg sneat-card rounded-[12px] p-5 border border-rose-200 dark:border-rose-900/70 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3 mb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-                  <AlertTriangle className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3
-                    id="reset-modal-title"
-                    className="font-display font-bold text-base text-[#172B36] dark:text-[#F1F6F4]"
-                  >
-                    Konfirmasi Reset Data Input
-                  </h3>
-                  <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF]">
-                    Otorisasi Admin Sekolah ({user.displayName})
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={resettingData}
-                onClick={() => setResetModalOpen(false)}
-                aria-label="Tutup dialog reset"
-                className="p-1.5 rounded-lg text-[#3C5D68] dark:text-[#D9E8E2] hover:bg-[#D9E8E2]/60 dark:hover:bg-[#1F3845] disabled:opacity-40 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="rounded-lg bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/70 p-3 text-xs text-rose-900 dark:text-rose-200 space-y-1.5 mb-4">
-              <p className="font-semibold">
-                Mode dipilih:{' '}
-                {resetScope === 'all'
-                  ? 'Reset Semua Data Input (Total)'
-                  : 'Reset Nilai, Presensi & Peserta Kegiatan Saja'}
-              </p>
-              <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
-                <li>
-                  Menghapus semua input nilai &amp; presensi ekstrakurikuler, serta semua penilaian
-                  kokurikuler di seluruh periode semester.
-                </li>
-                {resetScope === 'all' ? (
-                  <li>
-                    Menghapus seluruh master peserta didik, unit ekstrakurikuler, kegiatan
-                    kokurikuler, kelas, mata pelajaran, dan penugasan guru.
-                  </li>
-                ) : (
-                  <li>
-                    Master peserta didik, daftar unit ekstrakurikuler, dan kegiatan kokurikuler tetap
-                    dipertahankan.
-                  </li>
-                )}
-                <li>
-                  Tetap aman: akun pengguna, hak akses peran, profil sekolah, dan periode semester
-                  tidak akan dihapus.
-                </li>
-              </ul>
-            </div>
-
-            <div className="space-y-2 mb-4">
-              <label
-                htmlFor="confirm-reset-input"
-                className="block text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2]"
-              >
-                Ketik <span className="font-mono text-rose-600 dark:text-rose-400">RESET</span> untuk
-                mengaktifkan tombol hapus permanen:
-              </label>
-              <input
-                id="confirm-reset-input"
-                type="text"
-                autoFocus
-                disabled={resettingData}
-                value={resetConfirmText}
-                onChange={(e) => {
-                  setResetConfirmText(e.target.value);
-                  if (resetError) setResetError(null);
-                }}
-                placeholder="Ketik RESET"
-                className="w-full px-3 py-2 text-sm font-mono uppercase rounded-lg sneat-input focus:ring-rose-500/40"
-              />
-              {resetError && (
-                <p className="text-xs text-rose-600 dark:text-rose-400 font-medium">{resetError}</p>
-              )}
-            </div>
-
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                disabled={resettingData}
-                onClick={() => setResetModalOpen(false)}
-                className="px-3.5 py-2 rounded-lg border border-[#9CB8AE] dark:border-[#3A6173] text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] hover:bg-[#F1F6F4] dark:hover:bg-[#1F3845] disabled:opacity-50 cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={resettingData || resetConfirmText.trim().toUpperCase() !== 'RESET'}
-                onClick={handleConfirmResetData}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-45 text-white text-xs font-semibold cursor-pointer"
-              >
-                <RotateCcw className={`w-3.5 h-3.5 ${resettingData ? 'animate-spin' : ''}`} />
-                <span>{resettingData ? 'Mereset Data...' : 'Ya, Reset Data Sekarang'}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Confirmation & legacy reset section moved to dedicated ResetTrialDataView (Super Admin only) */}
     </div>
   );
 };
@@ -980,6 +651,7 @@ interface StaffRowProps {
   staff: UserProfile;
   students: Student[];
   availableClasses: string[];
+  actorIsSuperAdmin: boolean;
   busy: boolean;
   onUpdate: (
     target: UserProfile,
@@ -996,6 +668,7 @@ const StaffRow: React.FC<StaffRowProps> = ({
   staff,
   students,
   availableClasses,
+  actorIsSuperAdmin,
   busy,
   onUpdate,
   onPreview,
@@ -1006,6 +679,8 @@ const StaffRow: React.FC<StaffRowProps> = ({
   const [studentId, setStudentId] = useState(staff.studentId || '');
   const [nip, setNip] = useState(staff.nip || '');
 
+  const isLockedSuperAdminRow = staff.role === 'super_admin' && !actorIsSuperAdmin;
+
   return (
     <tr>
       <td className="py-1.5 pr-3">
@@ -1015,9 +690,13 @@ const StaffRow: React.FC<StaffRowProps> = ({
       <td className="py-1.5 px-2.5">
         <select
           value={role}
+          disabled={isLockedSuperAdminRow}
           onChange={(e) => setRole(e.target.value as UserRole)}
-          className="px-2.5 py-1 text-sm rounded-lg sneat-input"
+          className="px-2.5 py-1 text-sm rounded-lg sneat-input disabled:opacity-60"
         >
+          {(actorIsSuperAdmin || role === 'super_admin') && (
+            <option value="super_admin">Super Admin</option>
+          )}
           <option value="pembina">Guru / Pembina Ekskul</option>
           <option value="extracurricular_division">Extracurricular Division (Koordinator Ekskul)</option>
           <option value="national_curriculum_manager">National Curriculum Manager (Supervisor)</option>
@@ -1078,6 +757,7 @@ const StaffRow: React.FC<StaffRowProps> = ({
           <label className="inline-flex items-center gap-2 text-xs text-[#172B36] dark:text-[#D9E8E2] cursor-pointer whitespace-nowrap">
             <input
               type="checkbox"
+              disabled={isLockedSuperAdminRow}
               checked={approved}
               onChange={(e) => setApproved(e.target.checked)}
               className="w-4 h-4 accent-[#114C5A] dark:accent-[#FFC801]"
@@ -1088,7 +768,7 @@ const StaffRow: React.FC<StaffRowProps> = ({
       </td>
       <td className="py-1.5 pl-2.5 text-right">
         <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-          {onPreview && (
+          {onPreview && (actorIsSuperAdmin || staff.role !== 'super_admin') && (
             <button
               type="button"
               onClick={() =>
@@ -1108,23 +788,30 @@ const StaffRow: React.FC<StaffRowProps> = ({
               <span>Pratinjau</span>
             </button>
           )}
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              onUpdate(
-                staff,
-                role,
-                role === 'siswa' ? false : approved,
-                role === 'wali_kelas' ? assignedClass.trim() : '',
-                role === 'siswa' ? studentId : '',
-                nip
-              )
-            }
-            className="px-2.5 py-1 rounded-lg bg-[#114C5A] hover:bg-[#0D3C47] dark:bg-[#FFC801] dark:hover:bg-[#E5B400] disabled:opacity-50 text-[#F1F6F4] dark:text-[#172B36] text-xs font-semibold whitespace-nowrap cursor-pointer"
-          >
-            {busy ? 'Menyimpan...' : 'Simpan'}
-          </button>
+          {isLockedSuperAdminRow ? (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#D9E8E2]/60 dark:bg-[#1F3845] text-xs font-semibold text-[#3C5D68] dark:text-[#96B5AF] whitespace-nowrap">
+              <Lock className="w-3 h-3" />
+              <span>Khusus Super Admin</span>
+            </span>
+          ) : (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                onUpdate(
+                  staff,
+                  role,
+                  role === 'siswa' ? false : approved,
+                  role === 'wali_kelas' ? assignedClass.trim() : '',
+                  role === 'siswa' ? studentId : '',
+                  nip
+                )
+              }
+              className="px-2.5 py-1 rounded-lg bg-[#114C5A] hover:bg-[#0D3C47] dark:bg-[#FFC801] dark:hover:bg-[#E5B400] disabled:opacity-50 text-[#F1F6F4] dark:text-[#172B36] text-xs font-semibold whitespace-nowrap cursor-pointer"
+            >
+              {busy ? 'Menyimpan...' : 'Simpan'}
+            </button>
+          )}
         </div>
       </td>
     </tr>

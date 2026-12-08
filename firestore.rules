@@ -32,13 +32,6 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
-    function isAdmin() {
-      return isVerifiedSignedIn() && (
-        request.auth.token.email == 'nurawansetiadi52@admin.sd.belajar.id' ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
-    }
-
     function getUserDoc() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
@@ -47,8 +40,28 @@ service cloud.firestore {
       return isVerifiedSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
+    function isSuperAdmin() {
+      return isVerifiedSignedIn() && (
+        request.auth.token.email == 'nurawansetiadi52@admin.sd.belajar.id' ||
+        (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          getUserDoc().isApprovedStaff == true &&
+          getUserDoc().role == 'super_admin'
+        )
+      );
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || (
+        isVerifiedSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
     function isApprovedStaff() {
       return hasUserDoc() && getUserDoc().isApprovedStaff == true && getUserDoc().role in [
+        'super_admin',
         'admin',
         'extracurricular_division',
         'national_curriculum_manager',
@@ -120,7 +133,7 @@ service cloud.firestore {
         && isValidId(data.uid)
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 150
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
-        && data.role in ['admin', 'extracurricular_division', 'national_curriculum_manager', 'pembina', 'wali_kelas', 'siswa']
+        && data.role in ['super_admin', 'admin', 'extracurricular_division', 'national_curriculum_manager', 'pembina', 'wali_kelas', 'siswa']
         && data.isApprovedStaff is bool
         && data.assignedClass is string && data.assignedClass.size() <= 30
         && data.studentId is string && data.studentId.size() <= 128 && (data.studentId == '' || isValidId(data.studentId))
@@ -409,7 +422,8 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (
-          isAdmin() ||
+          isSuperAdmin() ||
+          (isAdmin() && incoming().role != 'super_admin') ||
           (incoming().role in ['extracurricular_division', 'national_curriculum_manager', 'pembina', 'wali_kelas', 'siswa'] && incoming().isApprovedStaff == false && incoming().studentId == '')
         );
       allow update: if isVerifiedSignedIn()
@@ -420,7 +434,8 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isAdmin() ||
+          isSuperAdmin() ||
+          (isAdmin() && incoming().role != 'super_admin' && existing().role != 'super_admin') ||
           (
             isOwner(userId)
             && incoming().role == existing().role
@@ -430,7 +445,10 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'nip', 'updatedAt'])
           )
         );
-      allow delete: if isAdmin() && isValidId(userId);
+      allow delete: if isValidId(userId) && (
+        isSuperAdmin() ||
+        (isAdmin() && existing().role != 'super_admin')
+      );
     }
 
     match /admins/{userId} {
@@ -445,7 +463,16 @@ service cloud.firestore {
           isAdmin()
         );
       allow update: if false;
-      allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid;
+      allow delete: if isValidId(userId)
+        && userId != request.auth.uid
+        && (
+          isSuperAdmin() ||
+          (
+            isAdmin() &&
+            (!exists(/databases/$(database)/documents/users/$(userId)) ||
+             get(/databases/$(database)/documents/users/$(userId)).data.role != 'super_admin')
+          )
+        );
     }
 
     match /settings/{settingId} {
@@ -461,6 +488,7 @@ service cloud.firestore {
         && isValidSchoolSetting(incoming())
         && incoming().updatedByUid == request.auth.uid
         && incoming().updatedAt == request.time
+        && (incoming().seeded == existing().seeded || incoming().seeded == true || isSuperAdmin())
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'schoolName', 'npsn', 'principalName', 'principalNbm',
           'coordinatorName', 'coordinatorNbm', 'curriculumManagerName', 'curriculumManagerNbm',

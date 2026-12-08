@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Profil pengguna sistem (Admin, Extracurricular Division, National Curriculum Manager, Guru/Pembina, Wali Kelas, atau Siswa/Orang Tua).",
+      "description": "Profil pengguna sistem (Super Admin, Admin Sekolah, Extracurricular Division, National Curriculum Manager, Guru/Pembina, Wali Kelas, atau Siswa/Orang Tua).",
       "type": "object",
       "properties": {
         "uid": {
@@ -22,7 +22,7 @@
         },
         "role": {
           "type": "string",
-          "enum": ["admin", "extracurricular_division", "national_curriculum_manager", "pembina", "wali_kelas", "siswa"]
+          "enum": ["super_admin", "admin", "extracurricular_division", "national_curriculum_manager", "pembina", "wali_kelas", "siswa"]
         },
         "isApprovedStaff": {
           "type": "boolean"
@@ -52,7 +52,7 @@
     },
     "AdminRecord": {
       "title": "AdminRecord",
-      "description": "Daftar UID administrator resmi sekolah.",
+      "description": "Daftar UID administrator dan Super Admin resmi sekolah.",
       "type": "object",
       "properties": {
         "uid": {

@@ -119,7 +119,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
   const canDeleteStudent = (st: Student): boolean => {
     if (!canModify) return false;
-    return user.role === 'admin' || st.createdByUid === user.uid;
+    return user.role === 'super_admin' || user.role === 'admin' || st.createdByUid === user.uid;
   };
 
   const deletableFiltered = useMemo(

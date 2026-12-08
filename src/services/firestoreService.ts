@@ -74,10 +74,10 @@ export async function syncUserProfile(firebaseUser: User): Promise<UserProfile> 
   const uid = firebaseUser.uid;
   const email = (firebaseUser.email || '').trim();
   const displayName = sanitizeText(firebaseUser.displayName || email.split('@')[0] || 'Pengguna', 120);
-  const isBootstrappedAdmin =
+  const isBootstrappedSuperAdmin =
     email.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL && firebaseUser.emailVerified;
 
-  if (isBootstrappedAdmin) {
+  if (isBootstrappedSuperAdmin) {
     const adminRef = doc(db, 'admins', uid);
     try {
       const adminSnap = await getDoc(adminRef);
@@ -102,7 +102,7 @@ export async function syncUserProfile(firebaseUser: User): Promise<UserProfile> 
         uid: raw.uid || uid,
         email: raw.email || email,
         displayName: raw.displayName || displayName,
-        role: raw.role || (isBootstrappedAdmin ? 'admin' : 'pembina'),
+        role: raw.role || (isBootstrappedSuperAdmin ? 'super_admin' : 'pembina'),
         isApprovedStaff: Boolean(raw.isApprovedStaff),
         assignedClass: raw.assignedClass || '',
         studentId: raw.studentId || '',
@@ -110,14 +110,17 @@ export async function syncUserProfile(firebaseUser: User): Promise<UserProfile> 
         createdAt: raw.createdAt,
         updatedAt: raw.updatedAt,
       };
-      if (isBootstrappedAdmin && (normalized.role !== 'admin' || !normalized.isApprovedStaff)) {
+      if (
+        isBootstrappedSuperAdmin &&
+        (normalized.role !== 'super_admin' || !normalized.isApprovedStaff)
+      ) {
         await updateDoc(userRef, {
           ...normalized,
-          role: 'admin',
+          role: 'super_admin',
           isApprovedStaff: true,
           updatedAt: serverTimestamp(),
         });
-        return { ...normalized, role: 'admin', isApprovedStaff: true };
+        return { ...normalized, role: 'super_admin', isApprovedStaff: true };
       }
       return normalized;
     }
@@ -126,8 +129,8 @@ export async function syncUserProfile(firebaseUser: User): Promise<UserProfile> 
       uid,
       email: sanitizeText(email, 150),
       displayName,
-      role: isBootstrappedAdmin ? 'admin' : 'pembina',
-      isApprovedStaff: isBootstrappedAdmin,
+      role: isBootstrappedSuperAdmin ? 'super_admin' : 'pembina',
+      isApprovedStaff: isBootstrappedSuperAdmin,
       assignedClass: '',
       studentId: '',
       nip: '',
@@ -710,7 +713,7 @@ export async function fetchExtracurriculars(
       indicators: resolveExtracurricularIndicators(raw.name || '', raw.indicators),
     });
 
-    if (role === 'admin' || isApprovedStaff) {
+    if (role === 'super_admin' || role === 'admin' || isApprovedStaff) {
       const snap = await getDocs(query(collection(db, path), limit(100)));
       return snap.docs
         .map((d) => mapEkskul(d.id, d.data() as Omit<Extracurricular, 'id'>))
@@ -933,7 +936,7 @@ export async function fetchAllAccessibleEnrollments(
     }
 
     const q =
-      role === 'admin' || isApprovedStaff
+      role === 'super_admin' || role === 'admin' || isApprovedStaff
         ? query(collectionGroup(db, 'enrollments'), limit(2500))
         : query(collectionGroup(db, 'enrollments'), where('pembinaUid', '==', uid), limit(2500));
     const snap = await getDocs(q);
@@ -1541,6 +1544,7 @@ export async function fetchAllUsers(): Promise<UserProfile[]> {
 }
 
 export async function updateUserAccessByAdmin(
+  actorUser: UserProfile,
   targetUser: UserProfile,
   role: UserRole,
   isApprovedStaff: boolean,
@@ -1548,6 +1552,13 @@ export async function updateUserAccessByAdmin(
   studentId: string,
   nip: string
 ): Promise<void> {
+  if (
+    (role === 'super_admin' || targetUser.role === 'super_admin') &&
+    actorUser.role !== 'super_admin'
+  ) {
+    throw new Error('Akses ditolak: Hanya Super Admin yang dapat mengelola role Super Admin.');
+  }
+
   const path = `users/${targetUser.uid}`;
   try {
     await updateDoc(doc(db, 'users', targetUser.uid), {
@@ -1558,12 +1569,25 @@ export async function updateUserAccessByAdmin(
       nip: sanitizeText(nip, 40),
       updatedAt: serverTimestamp(),
     });
-    if (role === 'admin') {
-      await setDoc(doc(db, 'admins', targetUser.uid), {
-        uid: targetUser.uid,
-        email: targetUser.email,
-        grantedAt: serverTimestamp(),
-      });
+    if (role === 'super_admin' || role === 'admin') {
+      const adminRef = doc(db, 'admins', targetUser.uid);
+      const adminSnap = await getDoc(adminRef);
+      if (!adminSnap.exists()) {
+        await setDoc(adminRef, {
+          uid: targetUser.uid,
+          email: targetUser.email,
+          grantedAt: serverTimestamp(),
+        });
+      }
+    } else if (
+      (targetUser.role === 'super_admin' || targetUser.role === 'admin') &&
+      targetUser.uid !== actorUser.uid
+    ) {
+      const adminRef = doc(db, 'admins', targetUser.uid);
+      const adminSnap = await getDoc(adminRef);
+      if (adminSnap.exists()) {
+        await deleteDoc(adminRef);
+      }
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
@@ -1835,7 +1859,7 @@ export async function fetchKokurikulerProjects(
         : undefined,
     });
 
-    if (role === 'admin' || isApprovedStaff) {
+    if (role === 'super_admin' || role === 'admin' || isApprovedStaff) {
       const snap = await getDocs(query(collection(db, path), limit(150)));
       return snap.docs
         .map((d) => mapProject(d.id, d.data() as Omit<KokurikulerProject, 'id'>))
@@ -2137,7 +2161,7 @@ export async function fetchAllAccessibleKokurikulerAssessments(
     }
 
     const q =
-      role === 'admin' || isApprovedStaff
+      role === 'super_admin' || role === 'admin' || isApprovedStaff
         ? query(collectionGroup(db, 'assessments'), limit(2500))
         : query(collectionGroup(db, 'assessments'), where('facilitatorUid', '==', uid), limit(2500));
     const snap = await getDocs(q);
@@ -2534,12 +2558,14 @@ async function collectAllDocRefsPaginated(
   }
 }
 
-export async function resetAllInputDataByAdmin(
+export async function resetTrialDataBySuperAdmin(
   currentUser: UserProfile,
   scope: AdminResetScope = 'all'
 ): Promise<AdminResetSummary> {
-  if (!currentUser || currentUser.role !== 'admin') {
-    throw new Error('Akses ditolak: Hanya role Admin Sekolah yang dapat mereset semua input data.');
+  if (!currentUser || currentUser.role !== 'super_admin') {
+    throw new Error(
+      'Akses ditolak: Hanya role Super Admin yang memiliki hak untuk mereset data uji coba.'
+    );
   }
 
   const summary: AdminResetSummary = {
@@ -2709,5 +2735,7 @@ export async function resetAllInputDataByAdmin(
 
   return summary;
 }
+
+export const resetAllInputDataByAdmin = resetTrialDataBySuperAdmin;
 
 

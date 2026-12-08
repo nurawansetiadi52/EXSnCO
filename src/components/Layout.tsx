@@ -43,6 +43,7 @@ import {
   UserRole,
 } from '../types/domain';
 import {
+  canAccessResetTrialData,
   canAccessSettingsAccessTab,
   canAccessTab,
   canWriteEkskulGrading,
@@ -65,6 +66,7 @@ export interface SchoolHeaderInfo {
 
 interface LayoutProps {
   user: UserProfile;
+  actorRole?: UserRole;
   activeTab: ActiveTab;
   kokurikulerSubTab?: KokurikulerSubTab;
   reportsSubTab?: ReportsSubTab;
@@ -109,7 +111,8 @@ type NavKey =
   | 'kokurikuler_reports'
   | 'kokurikuler_kpi'
   | 'settings_school'
-  | 'settings_access';
+  | 'settings_access'
+  | 'reset_data';
 
 interface SearchResultItem {
   id: string;
@@ -132,6 +135,7 @@ const TAB_TO_DEFAULT_KEY: Record<ActiveTab, NavKey> = {
   reports: 'reports_ekskul',
   student_portal: 'student_portal',
   settings: 'settings_school',
+  reset_data: 'reset_data',
 };
 
 function getRoleLabel(role: UserProfile['role']): string {
@@ -144,9 +148,14 @@ const PREVIEW_ROLE_OPTIONS: Array<{
   summary: string;
 }> = [
   {
+    role: 'super_admin',
+    label: 'Super Admin',
+    summary: 'Otoritas tertinggi sistem & akses eksklusif Reset Data Uji Coba',
+  },
+  {
     role: 'admin',
     label: 'Admin Sekolah',
-    summary: 'Akses penuh manajemen sekolah, periode & hak akses',
+    summary: 'Akses penuh manajemen sekolah, periode & hak akses (tanpa Reset Data Uji Coba)',
   },
   {
     role: 'extracurricular_division',
@@ -177,6 +186,7 @@ const PREVIEW_ROLE_OPTIONS: Array<{
 
 export const Layout: React.FC<LayoutProps> = ({
   user,
+  actorRole = user.role,
   activeTab,
   kokurikulerSubTab = 'grading',
   reportsSubTab = 'recap',
@@ -279,15 +289,24 @@ export const Layout: React.FC<LayoutProps> = ({
   };
 
   const filteredPreviewUsers = useMemo(() => {
+    const baseUsers =
+      actorRole === 'super_admin'
+        ? staffUsers
+        : staffUsers.filter((u) => u.role !== 'super_admin');
     const q = previewUserSearch.trim().toLowerCase();
-    if (!q) return staffUsers;
-    return staffUsers.filter(
+    if (!q) return baseUsers;
+    return baseUsers.filter(
       (u) =>
         u.displayName.toLowerCase().includes(q) ||
         u.email.toLowerCase().includes(q) ||
         getRoleLabel(u.role).toLowerCase().includes(q)
     );
-  }, [staffUsers, previewUserSearch]);
+  }, [staffUsers, previewUserSearch, actorRole]);
+
+  const availablePreviewRoleOptions = useMemo(() => {
+    if (actorRole === 'super_admin') return PREVIEW_ROLE_OPTIONS;
+    return PREVIEW_ROLE_OPTIONS.filter((opt) => opt.role !== 'super_admin');
+  }, [actorRole]);
 
   const isStaff = user.role !== 'siswa';
   const canGrade = canWriteEkskulGrading(user);
@@ -295,6 +314,7 @@ export const Layout: React.FC<LayoutProps> = ({
   const canViewPortal = canAccessTab(user.role, 'student_portal') && isStaff;
   const canViewSettings = canAccessTab(user.role, 'settings');
   const canViewSettingsAccess = canAccessSettingsAccessTab(user.role);
+  const canAccessResetMenu = canAccessResetTrialData(user.role);
 
   useEffect(() => {
     const handleOutside = (event: MouseEvent) => {
@@ -447,6 +467,18 @@ export const Layout: React.FC<LayoutProps> = ({
                 },
               ]
             : []),
+          ...(canAccessResetMenu
+            ? [
+                {
+                  id: 'page_reset_data',
+                  title: 'Reset Data Uji Coba',
+                  subtitle: 'Khusus Super Admin · Bersihkan data simulasi & uji coba',
+                  category: 'Halaman' as const,
+                  tab: 'reset_data' as ActiveTab,
+                  navKey: 'reset_data' as NavKey,
+                },
+              ]
+            : []),
         ]
       : [
           {
@@ -524,6 +556,7 @@ export const Layout: React.FC<LayoutProps> = ({
     canGradeKokurikuler,
     canViewSettings,
     canViewSettingsAccess,
+    canAccessResetMenu,
     extracurriculars,
     students,
     kokurikulerProjects,
@@ -947,27 +980,29 @@ export const Layout: React.FC<LayoutProps> = ({
               </button>
 
               {/* SISTEM */}
-              {canViewSettings && (
+              {(canViewSettings || canAccessResetMenu) && (
                 <>
                   {renderSectionHeading('Sistem', isCompact)}
 
-                  <button
-                    type="button"
-                    onClick={() => navigateTo('settings', 'settings_school')}
-                    title={isCompact ? 'Pengaturan Sekolah' : undefined}
-                    className={menuItemClass(activeNavKey === 'settings_school', isCompact)}
-                  >
-                    {activeNavKey === 'settings_school' && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute right-0 top-1.5 bottom-1.5 w-[3px] rounded-l bg-[#114C5A] dark:bg-[#FFC801]"
-                      />
-                    )}
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <Settings className="w-[18px] h-[18px] shrink-0" />
-                      {!isCompact && <span className="truncate">Pengaturan Sekolah</span>}
-                    </span>
-                  </button>
+                  {canViewSettings && (
+                    <button
+                      type="button"
+                      onClick={() => navigateTo('settings', 'settings_school')}
+                      title={isCompact ? 'Pengaturan Sekolah' : undefined}
+                      className={menuItemClass(activeNavKey === 'settings_school', isCompact)}
+                    >
+                      {activeNavKey === 'settings_school' && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute right-0 top-1.5 bottom-1.5 w-[3px] rounded-l bg-[#114C5A] dark:bg-[#FFC801]"
+                        />
+                      )}
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <Settings className="w-[18px] h-[18px] shrink-0" />
+                        {!isCompact && <span className="truncate">Pengaturan Sekolah</span>}
+                      </span>
+                    </button>
+                  )}
 
                   {canViewSettingsAccess && (
                     <button
@@ -985,6 +1020,26 @@ export const Layout: React.FC<LayoutProps> = ({
                       <span className="flex items-center gap-2.5 min-w-0">
                         <ShieldCheck className="w-[18px] h-[18px] shrink-0" />
                         {!isCompact && <span className="truncate">Hak Akses Pengguna</span>}
+                      </span>
+                    </button>
+                  )}
+
+                  {canAccessResetMenu && (
+                    <button
+                      type="button"
+                      onClick={() => navigateTo('reset_data', 'reset_data')}
+                      title={isCompact ? 'Reset Data Uji Coba (Khusus Super Admin)' : undefined}
+                      className={menuItemClass(activeNavKey === 'reset_data', isCompact)}
+                    >
+                      {activeNavKey === 'reset_data' && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute right-0 top-1.5 bottom-1.5 w-[3px] rounded-l bg-[#114C5A] dark:bg-[#FFC801]"
+                        />
+                      )}
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <RotateCcw className="w-[18px] h-[18px] shrink-0 text-rose-600 dark:text-rose-400" />
+                        {!isCompact && <span className="truncate">Reset Data Uji Coba</span>}
                       </span>
                     </button>
                   )}
@@ -1242,16 +1297,16 @@ export const Layout: React.FC<LayoutProps> = ({
 
                     {previewTab === 'role' ? (
                       <div className="max-h-72 overflow-y-auto divide-y divide-[#C2D5CE] dark:divide-[#284756]">
-                        {PREVIEW_ROLE_OPTIONS.map((opt) => {
+                        {availablePreviewRoleOptions.map((opt) => {
                           const isCurrent = previewConfig
                             ? previewConfig.mode === 'role' && previewConfig.role === opt.role
-                            : opt.role === 'admin';
+                            : opt.role === actorRole;
                           return (
                             <button
                               key={opt.role}
                               type="button"
                               onClick={() => {
-                                if (opt.role === 'admin' && onStopPreview) {
+                                if (opt.role === actorRole && onStopPreview) {
                                   onStopPreview();
                                 } else {
                                   onStartPreview({
@@ -1654,6 +1709,8 @@ export const Layout: React.FC<LayoutProps> = ({
                       : 'Input Nilai Kokurikuler'
                     : activeTab === 'student_portal'
                     ? 'Portal Siswa & Orang Tua'
+                    : activeTab === 'reset_data'
+                    ? 'Reset Data Uji Coba'
                     : 'Pengaturan Sekolah & Hak Akses'}
                 </h1>
                 <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF] tabular-nums shrink-0">
@@ -1687,7 +1744,7 @@ export const Layout: React.FC<LayoutProps> = ({
                     value={previewConfig.mode === 'role' ? previewConfig.role : '__user__'}
                     onChange={(e) => {
                       const val = e.target.value;
-                      if (val === 'admin') {
+                      if (val === actorRole) {
                         onStopPreview();
                       } else if (val !== '__user__') {
                         const nextRole = val as UserRole;
@@ -1706,9 +1763,11 @@ export const Layout: React.FC<LayoutProps> = ({
                         Pengguna: {user.displayName} ({getRoleLabel(user.role)})
                       </option>
                     )}
-                    {PREVIEW_ROLE_OPTIONS.map((opt) => (
+                    {availablePreviewRoleOptions.map((opt) => (
                       <option key={opt.role} value={opt.role}>
-                        {opt.role === 'admin' ? 'Kembali ke Admin Asli' : `Role: ${opt.label}`}
+                        {opt.role === actorRole
+                          ? `Kembali ke ${getRoleLabel(actorRole)} Asli`
+                          : `Role: ${opt.label}`}
                       </option>
                     ))}
                   </select>

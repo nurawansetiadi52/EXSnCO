@@ -1,7 +1,7 @@
 # Security Specification & Hardened Rules Audit
 
 ## 1. Data Invariants
-1. **Identity & Privilege Isolation**: No user may create or update their `/users/{userId}` document with `role: 'admin'` or `isApprovedStaff: true` unless executed by an existing verified Admin (`isAdmin()`).
+1. **Identity & Privilege Isolation**: No user may create or update their `/users/{userId}` document with `role: 'super_admin'`, `role: 'admin'`, or `isApprovedStaff: true` unless executed by an authorized admin (`isSuperAdmin()` for `'super_admin'`; `isAdmin()` for `'admin'` and staff approval). Only `isSuperAdmin()` may assign `'super_admin'` or modify/delete a `'super_admin'` account or reset trial/sample data in the application.
 2. **PII Isolation**: `/users/{userId}` documents contain `email` and are strictly readable only by the document owner (`userId == request.auth.uid`) or verified Admin (`isAdmin()`).
 3. **Master Gate Relational Sync**: Every subcollection document under `/extracurriculars/{ekskulId}` (`enrollments`, `sessions`, `entries`) and `/kokurikulerProjects/{projectId}` (`assessments`) MUST verify parent ownership/assignment (`pembinaUid`/`facilitatorUid` or email) or `isAdmin()`/`isExtracurricularDivision()` via `get()`.
 4. **Terminal State Locking**: An enrollment or Kokurikuler assessment with `status == 'Final'` cannot be modified or deleted by non-admin/coordinator users; only `isAdmin()` or `isExtracurricularDivision()` may reopen or adjust a finalized grade.
@@ -9,8 +9,8 @@
 6. **Verified Auth & Strict Key Allowlisting**: All writes require `request.auth != null && request.auth.token.email_verified == true`. All writes validate exact key sets (`hasAll` + `hasOnly` on create, `affectedKeys().hasOnly(...)` on update) and enforce string `.size()` bounds and ID regex `^[a-zA-Z0-9_\-]+$`.
 
 ## 2. "Dirty Dozen" Adversarial Payloads (Must All Return PERMISSION_DENIED)
-1. **Privilege Self-Escalation on Create**: Non-admin POST to `/users/{myUid}` with `role: "admin"`, `isApprovedStaff: true`.
-2. **Role Tampering on Update**: Pembina PATCH to `/users/{myUid}` changing `role` from `"pembina"` to `"admin"`.
+1. **Privilege Self-Escalation on Create**: Non-admin POST to `/users/{myUid}` with `role: "admin"` or `"super_admin"`, `isApprovedStaff: true`.
+2. **Role Tampering on Update**: Pembina or Admin Sekolah PATCH to `/users/{targetUid}` changing `role` to `"super_admin"`, or Admin Sekolah modifying a `"super_admin"` profile.
 3. **Cross-User PII Read**: Pembina A GET/LIST on `/users/{pembinaB_Uid}` attempting to scrape emails.
 4. **Unverified Email Spoofing**: Request with `email: "nurawansetiadi52@admin.sd.belajar.id"` and `email_verified: false`.
 5. **Shadow Field Injection**: Create `/students/{id}` containing extra ghost field `isScholarship: true`.

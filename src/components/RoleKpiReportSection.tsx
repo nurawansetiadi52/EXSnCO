@@ -46,7 +46,7 @@ import {
   UserProfile,
   UserRole,
 } from '../types/domain';
-import { canAccessTab, getRoleDisplayLabel } from '../utils/rbac';
+import { canAccessTab, getRoleDisplayLabel, isAdminRole } from '../utils/rbac';
 import { buildRoleKpiReport, type KpiDomain, type KpiStatus } from '../utils/roleKpi';
 import {
   formatIndonesianWeekdayDate,
@@ -73,6 +73,7 @@ interface RoleKpiReportSectionProps {
 }
 
 const ALL_KPI_ROLES: UserRole[] = [
+  'super_admin',
   'admin',
   'extracurricular_division',
   'national_curriculum_manager',
@@ -132,7 +133,7 @@ export const RoleKpiReportSection: React.FC<RoleKpiReportSectionProps> = ({
   const [breakdownStatusFilter, setBreakdownStatusFilter] = useState<'Semua' | KpiStatus>('Semua');
   const [previewOpen, setPreviewOpen] = useState(false);
 
-  const isAdmin = user.role === 'admin';
+  const isAdmin = isAdminRole(user.role);
   const effectiveRole: UserRole = isAdmin ? selectedRole : user.role;
 
   const availablePeriods = useMemo(() => {

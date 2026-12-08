@@ -20,6 +20,7 @@ export interface RolePolicySummary {
 }
 
 export const ROLE_LABELS: Record<UserRole, string> = {
+  super_admin: 'Super Admin',
   admin: 'Admin Sekolah',
   extracurricular_division: 'Koordinator Ekstrakurikuler',
   national_curriculum_manager: 'Supervisor Kurikulum',
@@ -30,15 +31,28 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 
 export const ROLE_ACCESS_MATRIX: RolePolicySummary[] = [
   {
+    role: 'super_admin',
+    label: 'Super Admin',
+    shortLabel: 'Super Admin',
+    capacitySummary:
+      'Otoritas tertinggi sistem, kendali penuh seluruh modul, pengelolaan role Super Admin, dan hak eksklusif Reset Data Uji Coba.',
+    ekskulAccess: 'Penuh (Semua unit, presensi, nilai & buka kunci Final)',
+    kokurikulerAccess: 'Penuh (Semua kegiatan, nilai & buka kunci Final)',
+    studentsAccess: 'Penuh (Tambah, impor, ubah, hapus & ekspor)',
+    reportsAccess: 'Penuh (Semua rekap, rapor siswa, KPI & penandatangan)',
+    systemAccess: 'Penuh + Eksklusif: Menu Reset Data Uji Coba & Kelola Super Admin',
+  },
+  {
     role: 'admin',
     label: 'Admin Sekolah',
     shortLabel: 'Admin',
-    capacitySummary: 'Pengendali penuh konfigurasi sekolah, periode, RBAC pengguna, dan seluruh manajemen.',
+    capacitySummary:
+      'Pengendali operasional konfigurasi sekolah, periode, RBAC pengguna, dan seluruh manajemen tanpa hak reset data uji coba.',
     ekskulAccess: 'Penuh (Semua unit, presensi, nilai & buka kunci Final)',
     kokurikulerAccess: 'Penuh (Semua kegiatan, nilai & buka kunci Final)',
     studentsAccess: 'Penuh (Tambah, impor, ubah, hapus & ekspor)',
     reportsAccess: 'Penuh (Semua rekap, rapor siswa & penandatangan)',
-    systemAccess: 'Penuh (Identitas sekolah, periode, hak akses, pratinjau & reset data input)',
+    systemAccess: 'Penuh (Identitas sekolah, periode, hak akses & pratinjau; tanpa Reset Data Uji Coba)',
   },
   {
     role: 'extracurricular_division',
@@ -101,8 +115,24 @@ export function getRoleDisplayLabel(role: UserRole): string {
   return ROLE_LABELS[role] || 'Pembina Ekskul';
 }
 
+export function isSuperAdmin(role: UserRole): boolean {
+  return role === 'super_admin';
+}
+
+export function isAdminRole(role: UserRole): boolean {
+  return role === 'super_admin' || role === 'admin';
+}
+
+export function canResetTrialData(user: Pick<UserProfile, 'role'>): boolean {
+  return user.role === 'super_admin';
+}
+
+export function canAccessResetTrialData(role: UserRole): boolean {
+  return role === 'super_admin';
+}
+
 export function isSchoolCoordinator(role: UserRole): boolean {
-  return role === 'admin' || role === 'extracurricular_division';
+  return isAdminRole(role) || role === 'extracurricular_division';
 }
 
 export function isReadOnlySupervisor(role: UserRole): boolean {
@@ -125,10 +155,10 @@ export function canAccessTab(
     case 'reports':
       return true;
     case 'student_portal':
-      return role === 'admin';
+      return isAdminRole(role);
     case 'attendance':
     case 'grading':
-      return role === 'admin' || role === 'extracurricular_division' || role === 'pembina';
+      return isAdminRole(role) || role === 'extracurricular_division' || role === 'pembina';
     case 'academic':
       if (subTab === 'grading') {
         return role !== 'national_curriculum_manager';
@@ -136,30 +166,32 @@ export function canAccessTab(
       return true;
     case 'settings':
       return (
-        role === 'admin' ||
+        isAdminRole(role) ||
         role === 'extracurricular_division' ||
         role === 'national_curriculum_manager'
       );
+    case 'reset_data':
+      return isSuperAdmin(role);
     default:
       return false;
   }
 }
 
 export function canAccessSettingsAccessTab(role: UserRole): boolean {
-  return role === 'admin';
+  return isAdminRole(role);
 }
 
 export function canManageMasterStudents(user: UserProfile): boolean {
-  return user.role === 'admin' || user.role === 'extracurricular_division';
+  return isAdminRole(user.role) || user.role === 'extracurricular_division';
 }
 
 export function canManageAllExtracurriculars(user: UserProfile): boolean {
-  return user.role === 'admin' || user.role === 'extracurricular_division';
+  return isAdminRole(user.role) || user.role === 'extracurricular_division';
 }
 
 export function canCreateExtracurricular(user: UserProfile): boolean {
   return (
-    user.role === 'admin' ||
+    isAdminRole(user.role) ||
     user.role === 'extracurricular_division' ||
     user.role === 'pembina'
   );
@@ -200,7 +232,7 @@ export function canDeleteEkskulItem(
 
 export function canWriteEkskulGrading(user: UserProfile): boolean {
   return (
-    user.role === 'admin' ||
+    isAdminRole(user.role) ||
     user.role === 'extracurricular_division' ||
     user.role === 'pembina'
   );
@@ -208,7 +240,7 @@ export function canWriteEkskulGrading(user: UserProfile): boolean {
 
 export function canWriteKokurikuler(user: UserProfile): boolean {
   return (
-    user.role === 'admin' ||
+    isAdminRole(user.role) ||
     user.role === 'extracurricular_division' ||
     user.role === 'pembina' ||
     user.role === 'wali_kelas'
@@ -219,7 +251,7 @@ export function canEditKokurikulerProject(
   user: UserProfile,
   project: Pick<KokurikulerProject, 'facilitatorUid' | 'createdByUid' | 'facilitatorEmail'>
 ): boolean {
-  if (user.role === 'admin' || user.role === 'extracurricular_division') return true;
+  if (isAdminRole(user.role) || user.role === 'extracurricular_division') return true;
   if (user.role !== 'pembina' && user.role !== 'wali_kelas') return false;
   return (
     project.facilitatorUid === user.uid ||
