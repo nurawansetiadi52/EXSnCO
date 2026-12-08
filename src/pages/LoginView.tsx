@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import {
   Award,
   CalendarCheck2,
+  Check,
+  Copy,
+  ExternalLink,
   FileSpreadsheet,
   Globe,
   Mail,
@@ -11,6 +14,7 @@ import {
 } from 'lucide-react';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { DEFAULT_SCHOOL_IDENTITY } from '../constants/school';
+import { firebaseProjectId } from '../lib/firebase';
 
 interface LoginViewProps {
   onSignIn: (emailHint?: string) => Promise<void>;
@@ -44,6 +48,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ onSignIn, error }) => {
   const [emailHint, setEmailHint] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [illustrationError, setIllustrationError] = useState(false);
+  const [copiedHost, setCopiedHost] = useState(false);
+
+  const unauthorizedHost =
+    !formError && error?.startsWith('UNAUTHORIZED_DOMAIN:')
+      ? error.replace('UNAUTHORIZED_DOMAIN:', '') ||
+        (typeof window !== 'undefined' ? window.location.hostname : '')
+      : null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -156,9 +167,59 @@ export const LoginView: React.FC<LoginViewProps> = ({ onSignIn, error }) => {
             {(error || formError) && (
               <div
                 role="alert"
-                className="mb-5 p-3 rounded-lg bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/40 text-xs font-medium text-[#DC2626] dark:text-red-300"
+                className="mb-5 p-3 rounded-lg bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/40 text-xs font-medium text-[#DC2626] dark:text-red-300 space-y-2"
               >
-                {formError || error}
+                {unauthorizedHost ? (
+                  <>
+                    <p className="font-semibold">
+                      Domain belum terdaftar di Firebase Authentication (auth/unauthorized-domain).
+                    </p>
+                    <p className="text-[#172B36] dark:text-[#D9E8E2] leading-relaxed font-normal">
+                      Tambahkan domain berikut pada menu{' '}
+                      <strong>Authentication → Settings → Authorized domains</strong> di Firebase
+                      Console proyek <code className="font-mono">{firebaseProjectId}</code>:
+                    </p>
+                    <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white dark:bg-[#172B36] border border-[#C2D5CE] dark:border-[#284756]">
+                      <code className="font-mono text-xs text-[#172B36] dark:text-[#F1F6F4] truncate">
+                        {unauthorizedHost}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                            void navigator.clipboard.writeText(unauthorizedHost);
+                            setCopiedHost(true);
+                            setTimeout(() => setCopiedHost(false), 2000);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#114C5A] text-[#F1F6F4] dark:bg-[#FFC801] dark:text-[#172B36] text-[11px] font-semibold shrink-0 cursor-pointer"
+                      >
+                        {copiedHost ? (
+                          <>
+                            <Check className="w-3 h-3" />
+                            <span>Tersalin</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3 h-3" />
+                            <span>Salin</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <a
+                      href={`https://console.firebase.google.com/project/${firebaseProjectId}/authentication/settings`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#114C5A] dark:text-[#FFC801] hover:underline"
+                    >
+                      <span>Buka Pengaturan Authorized Domains Firebase</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </>
+                ) : (
+                  <p>{formError || error}</p>
+                )}
               </div>
             )}
 

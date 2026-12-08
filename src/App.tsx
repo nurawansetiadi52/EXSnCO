@@ -391,25 +391,34 @@ function AppShell() {
         typeof err === 'object' && err !== null && 'code' in err
           ? String((err as { code?: unknown }).code || '')
           : '';
+      const rawMessage = err instanceof Error ? err.message : String(err || '');
       const host = typeof window !== 'undefined' ? window.location.hostname : '';
 
-      if (code === 'auth/unauthorized-domain') {
-        setAuthError(
-          `Domain "${host}" belum terdaftar di Authorized Domains Firebase Authentication. Tambahkan "${host}" pada Firebase Console -> Authentication -> Settings -> Authorized domains.`
-        );
+      if (
+        code === 'auth/unauthorized-domain' ||
+        rawMessage.includes('auth/unauthorized-domain')
+      ) {
+        setAuthError(`UNAUTHORIZED_DOMAIN:${host}`);
         return;
       }
-      if (code === 'auth/popup-blocked') {
+      if (code === 'auth/popup-blocked' || rawMessage.includes('auth/popup-blocked')) {
         setAuthError(
           'Popup login Google diblokir oleh browser. Izinkan jendela popup untuk situs ini lalu coba masuk kembali.'
         );
         return;
       }
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      if (
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request' ||
+        rawMessage.includes('auth/popup-closed-by-user')
+      ) {
         setAuthError('Jendela login Google ditutup sebelum proses masuk selesai.');
         return;
       }
-      if (code === 'auth/network-request-failed') {
+      if (
+        code === 'auth/network-request-failed' ||
+        rawMessage.includes('auth/network-request-failed')
+      ) {
         setAuthError('Gagal terhubung ke layanan autentikasi Google. Periksa koneksi internet Anda.');
         return;
       }
