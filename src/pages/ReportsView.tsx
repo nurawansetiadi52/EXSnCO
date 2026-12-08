@@ -27,6 +27,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { RoleKpiReportSection } from '../components/RoleKpiReportSection';
 import {
   formatIndonesianWeekdayDate,
   formatOptionalNbm,
@@ -39,11 +40,16 @@ import { exportService, getSchoolHeaderSummary } from '../services/exportService
 import { generateRekapPdf, generateStudentRaporPdf } from '../services/pdfReportService';
 import {
   AcademicPeriod,
+  ActiveTab,
   CurriculumType,
   EnrollmentAssessment,
   Extracurricular,
   GradePredicate,
+  KokurikulerSubTab,
+  ReportsSubTab,
+  SchoolClass,
   SchoolSetting,
+  Student,
   Subject,
   TeacherAssignment,
   UserProfile,
@@ -65,6 +71,12 @@ interface ReportsViewProps {
   enrollments: EnrollmentAssessment[];
   subjects: Subject[];
   teacherAssignments: TeacherAssignment[];
+  students?: Student[];
+  classes?: SchoolClass[];
+  staffUsers?: UserProfile[];
+  activeSubTab?: ReportsSubTab;
+  onSubTabChange?: (next: ReportsSubTab) => void;
+  onNavigate?: (tab: ActiveTab, kokurikulerSubTab?: KokurikulerSubTab) => void;
   isDark?: boolean;
   onNotify: (msg: string) => void;
 }
@@ -130,9 +142,22 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   enrollments,
   subjects,
   teacherAssignments,
+  students = [],
+  classes = [],
+  staffUsers = [],
+  activeSubTab,
+  onSubTabChange,
+  onNavigate,
   isDark = false,
   onNotify,
 }) => {
+  const [internalSubTab, setInternalSubTab] = useState<ReportsSubTab>('recap');
+  const currentSubTab = activeSubTab ?? internalSubTab;
+  const setSubTab = (next: ReportsSubTab) => {
+    if (onSubTabChange) onSubTabChange(next);
+    else setInternalSubTab(next);
+  };
+
   const [selectedPeriodId, setSelectedPeriodId] = useState(activePeriod.id);
   const [search, setSearch] = useState('');
   const [ekskulFilter, setEkskulFilter] = useState('Semua');
@@ -592,17 +617,68 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {(user.role === 'pembina' ||
-        assignedClassScope ||
-        user.role === 'national_curriculum_manager') && (
-        <div className="no-print sneat-card rounded-[12px] px-4 py-2.5 text-xs text-[#3C5D68] dark:text-[#D9E8E2]">
-          {user.role === 'pembina'
-            ? `Cakupan Pembina: Menampilkan rekap & rapor khusus unit ekstrakurikuler yang Anda bina (${scopedExtracurriculars.length} unit).`
-            : assignedClassScope
-            ? `Cakupan Wali Kelas: Menampilkan rekap capaian ekstrakurikuler khusus siswa Kelas ${assignedClassScope}.`
-            : 'Mode Supervisor Kurikulum: Anda memiliki akses penuh meninjau, mengunduh PDF/Excel, dan mencetak seluruh laporan sekolah.'}
+      {/* Top Mode Switcher: Rekap Capaian Siswa vs Laporan KPI Ekstrakurikuler */}
+      <div className="no-print sneat-card rounded-[12px] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="inline-flex rounded-lg bg-[#D9E8E2]/70 dark:bg-[#0F1F28] border border-[#C2D5CE] dark:border-[#284756] p-1 gap-1 self-start">
+          <button
+            type="button"
+            onClick={() => setSubTab('recap')}
+            className={`px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              currentSubTab === 'recap'
+                ? 'bg-white dark:bg-[#114C5A] text-[#114C5A] dark:text-[#FFC801] shadow-xs border border-[#9CB8AE]/70 dark:border-[#3A6173]'
+                : 'text-[#3C5D68] dark:text-[#96B5AF] hover:text-[#172B36] dark:hover:text-[#F1F6F4]'
+            }`}
+          >
+            Rekap Capaian Siswa
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('kpi')}
+            className={`px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              currentSubTab === 'kpi'
+                ? 'bg-white dark:bg-[#114C5A] text-[#114C5A] dark:text-[#FFC801] shadow-xs border border-[#9CB8AE]/70 dark:border-[#3A6173]'
+                : 'text-[#3C5D68] dark:text-[#96B5AF] hover:text-[#172B36] dark:hover:text-[#F1F6F4]'
+            }`}
+          >
+            Laporan KPI Ekstrakurikuler
+          </button>
         </div>
-      )}
+        <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF]">
+          {currentSubTab === 'kpi'
+            ? 'Evaluasi pencapaian target kinerja (KPI) bidang ekstrakurikuler sesuai hak akses role.'
+            : 'Rekapitulasi nilai ekstrakurikuler, ekspor Excel/CSV, dan cetak rapor siswa.'}
+        </p>
+      </div>
+
+      {currentSubTab === 'kpi' ? (
+        <RoleKpiReportSection
+          domain="ekskul"
+          user={user}
+          schoolSetting={schoolSetting}
+          periods={periods}
+          activePeriod={activePeriod}
+          students={students}
+          extracurriculars={extracurriculars}
+          enrollments={enrollments}
+          classes={classes}
+          staffUsers={staffUsers}
+          isDark={isDark}
+          onNavigate={onNavigate}
+          onNotify={onNotify}
+        />
+      ) : (
+        <>
+          {(user.role === 'pembina' ||
+            assignedClassScope ||
+            user.role === 'national_curriculum_manager') && (
+            <div className="no-print sneat-card rounded-[12px] px-4 py-2.5 text-xs text-[#3C5D68] dark:text-[#D9E8E2]">
+              {user.role === 'pembina'
+                ? `Cakupan Pembina: Menampilkan rekap & rapor khusus unit ekstrakurikuler yang Anda bina (${scopedExtracurriculars.length} unit).`
+                : assignedClassScope
+                ? `Cakupan Wali Kelas: Menampilkan rekap capaian ekstrakurikuler khusus siswa Kelas ${assignedClassScope}.`
+                : 'Mode Supervisor Kurikulum: Anda memiliki akses penuh meninjau, mengunduh PDF/Excel, dan mencetak seluruh laporan sekolah.'}
+            </div>
+          )}
 
       {/* Main view print fallback header */}
       {!previewOpen && (
@@ -2060,6 +2136,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

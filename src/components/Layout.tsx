@@ -24,6 +24,7 @@ import {
   Settings,
   ShieldCheck,
   Sun,
+  Target,
   UserCheck,
   Users,
   X,
@@ -35,6 +36,7 @@ import {
   Extracurricular,
   KokurikulerProject,
   KokurikulerSubTab,
+  ReportsSubTab,
   RolePreviewConfig,
   Student,
   UserProfile,
@@ -65,7 +67,12 @@ interface LayoutProps {
   user: UserProfile;
   activeTab: ActiveTab;
   kokurikulerSubTab?: KokurikulerSubTab;
-  onSelectTab: (tab: ActiveTab, kokurikulerSubTab?: KokurikulerSubTab) => void;
+  reportsSubTab?: ReportsSubTab;
+  onSelectTab: (
+    tab: ActiveTab,
+    kokurikulerSubTab?: KokurikulerSubTab,
+    reportsSubTab?: ReportsSubTab
+  ) => void;
   activePeriod: AcademicPeriod;
   schoolHeader: SchoolHeaderInfo;
   pendingGradingCount: number;
@@ -96,9 +103,11 @@ type NavKey =
   | 'attendance'
   | 'grading'
   | 'reports_ekskul'
+  | 'reports_kpi'
   | 'kokurikuler_projects'
   | 'kokurikuler_grading'
   | 'kokurikuler_reports'
+  | 'kokurikuler_kpi'
   | 'settings_school'
   | 'settings_access';
 
@@ -110,6 +119,7 @@ interface SearchResultItem {
   tab: ActiveTab;
   navKey: NavKey;
   subTab?: KokurikulerSubTab;
+  reportsSubTab?: ReportsSubTab;
 }
 
 const TAB_TO_DEFAULT_KEY: Record<ActiveTab, NavKey> = {
@@ -169,6 +179,7 @@ export const Layout: React.FC<LayoutProps> = ({
   user,
   activeTab,
   kokurikulerSubTab = 'grading',
+  reportsSubTab = 'recap',
   onSelectTab,
   activePeriod,
   schoolHeader,
@@ -222,31 +233,44 @@ export const Layout: React.FC<LayoutProps> = ({
           ? 'kokurikuler_projects'
           : kokurikulerSubTab === 'reports'
           ? 'kokurikuler_reports'
+          : kokurikulerSubTab === 'kpi'
+          ? 'kokurikuler_kpi'
           : 'kokurikuler_grading';
       setActiveNavKey(targetKey);
+      return;
+    }
+
+    if (activeTab === 'reports') {
+      setActiveNavKey(reportsSubTab === 'kpi' ? 'reports_kpi' : 'reports_ekskul');
       return;
     }
 
     const expectedTab =
       activeNavKey === 'pembina_schedule'
         ? 'extracurriculars'
-        : activeNavKey === 'reports_ekskul'
+        : activeNavKey === 'reports_ekskul' || activeNavKey === 'reports_kpi'
         ? 'reports'
         : activeNavKey === 'settings_school' || activeNavKey === 'settings_access'
         ? 'settings'
         : activeNavKey === 'kokurikuler_projects' ||
           activeNavKey === 'kokurikuler_grading' ||
-          activeNavKey === 'kokurikuler_reports'
+          activeNavKey === 'kokurikuler_reports' ||
+          activeNavKey === 'kokurikuler_kpi'
         ? 'academic'
         : activeNavKey;
     if (expectedTab !== activeTab) {
       setActiveNavKey(TAB_TO_DEFAULT_KEY[activeTab]);
     }
-  }, [activeTab, kokurikulerSubTab, activeNavKey]);
+  }, [activeTab, kokurikulerSubTab, reportsSubTab, activeNavKey]);
 
-  const navigateTo = (tab: ActiveTab, navKey?: NavKey, subTab?: KokurikulerSubTab) => {
+  const navigateTo = (
+    tab: ActiveTab,
+    navKey?: NavKey,
+    subTab?: KokurikulerSubTab,
+    nextReportsSubTab?: ReportsSubTab
+  ) => {
     setActiveNavKey(navKey || TAB_TO_DEFAULT_KEY[tab]);
-    onSelectTab(tab, subTab);
+    onSelectTab(tab, subTab, nextReportsSubTab);
     setMobileOpen(false);
     setProfileMenuOpen(false);
     setNotifOpen(false);
@@ -348,6 +372,16 @@ export const Layout: React.FC<LayoutProps> = ({
             category: 'Management Ekskul',
             tab: 'reports',
             navKey: 'reports_ekskul',
+            reportsSubTab: 'recap',
+          },
+          {
+            id: 'page_reports_kpi',
+            title: 'Laporan KPI Ekstrakurikuler',
+            subtitle: 'Management Ekstrakurikuler · Evaluasi KPI peran & unit ekskul',
+            category: 'Management Ekskul',
+            tab: 'reports',
+            navKey: 'reports_kpi',
+            reportsSubTab: 'kpi',
           },
           {
             id: 'page_kokurikuler_projects',
@@ -379,6 +413,15 @@ export const Layout: React.FC<LayoutProps> = ({
             tab: 'academic',
             navKey: 'kokurikuler_reports',
             subTab: 'reports',
+          },
+          {
+            id: 'page_kokurikuler_kpi',
+            title: 'Laporan KPI Kokurikuler',
+            subtitle: 'Management Kokurikuler · Evaluasi KPI projek & capaian e-Rapor',
+            category: 'Management Kokurikuler',
+            tab: 'academic',
+            navKey: 'kokurikuler_kpi',
+            subTab: 'kpi',
           },
           {
             id: 'page_students',
@@ -778,7 +821,7 @@ export const Layout: React.FC<LayoutProps> = ({
 
               <button
                 type="button"
-                onClick={() => navigateTo('reports', 'reports_ekskul')}
+                onClick={() => navigateTo('reports', 'reports_ekskul', undefined, 'recap')}
                 title={isCompact ? 'Rekap & Rapor Ekskul' : undefined}
                 className={menuItemClass(activeNavKey === 'reports_ekskul', isCompact)}
               >
@@ -791,6 +834,24 @@ export const Layout: React.FC<LayoutProps> = ({
                 <span className="flex items-center gap-2.5 min-w-0">
                   <Printer className="w-[18px] h-[18px] shrink-0" />
                   {!isCompact && <span className="truncate">Rekap & Rapor Ekskul</span>}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigateTo('reports', 'reports_kpi', undefined, 'kpi')}
+                title={isCompact ? 'Laporan KPI Ekstrakurikuler' : undefined}
+                className={menuItemClass(activeNavKey === 'reports_kpi', isCompact)}
+              >
+                {activeNavKey === 'reports_kpi' && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-0 top-1.5 bottom-1.5 w-[3px] rounded-l bg-[#114C5A] dark:bg-[#FFC801]"
+                  />
+                )}
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Target className="w-[18px] h-[18px] shrink-0" />
+                  {!isCompact && <span className="truncate">Laporan KPI Ekskul</span>}
                 </span>
               </button>
 
@@ -864,6 +925,24 @@ export const Layout: React.FC<LayoutProps> = ({
                 <span className="flex items-center gap-2.5 min-w-0">
                   <FileSpreadsheet className="w-[18px] h-[18px] shrink-0" />
                   {!isCompact && <span className="truncate">Rekap & Rapor Kokurikuler</span>}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigateTo('academic', 'kokurikuler_kpi', 'kpi')}
+                title={isCompact ? 'Laporan KPI Kokurikuler' : undefined}
+                className={menuItemClass(activeNavKey === 'kokurikuler_kpi', isCompact)}
+              >
+                {activeNavKey === 'kokurikuler_kpi' && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-0 top-1.5 bottom-1.5 w-[3px] rounded-l bg-[#114C5A] dark:bg-[#FFC801]"
+                  />
+                )}
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Target className="w-[18px] h-[18px] shrink-0" />
+                  {!isCompact && <span className="truncate">Laporan KPI Kokurikuler</span>}
                 </span>
               </button>
 
@@ -1061,7 +1140,7 @@ export const Layout: React.FC<LayoutProps> = ({
                           key={item.id}
                           type="button"
                           onClick={() => {
-                            navigateTo(item.tab, item.navKey, item.subTab);
+                            navigateTo(item.tab, item.navKey, item.subTab, item.reportsSubTab);
                             setSearchQuery('');
                           }}
                           className="w-full px-3.5 py-2 flex items-center justify-between gap-3 text-left hover:bg-[#E5EFEA] dark:hover:bg-[#1F3845] transition-colors cursor-pointer"

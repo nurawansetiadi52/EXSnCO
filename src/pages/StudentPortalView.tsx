@@ -1,9 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { Award, BookOpenCheck, Calendar, Clock, FileDown, MapPin } from 'lucide-react';
+import { Award, BookOpenCheck, Calendar, Clock, FileDown, FileSpreadsheet, MapPin, Target } from 'lucide-react';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { resolveExtracurricularIndicators } from '../constants/indicators';
-import { getSchoolHeaderSummary } from '../services/exportService';
-import { generateKokurikulerRaporPdf, generateStudentRaporPdf } from '../services/pdfReportService';
+import { exportRoleKpiAsXlsx, getSchoolHeaderSummary } from '../services/exportService';
+import {
+  generateKokurikulerRaporPdf,
+  generateRoleKpiPdf,
+  generateStudentRaporPdf,
+} from '../services/pdfReportService';
 import {
   AcademicPeriod,
   EnrollmentAssessment,
@@ -21,6 +25,7 @@ import {
   parseKokurikulerDimension,
   resolveKokurikulerActivities,
 } from '../utils/kokurikuler';
+import { buildRoleKpiReport } from '../utils/roleKpi';
 
 interface StudentPortalViewProps {
   user: UserProfile;
@@ -89,6 +94,44 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
 
   const schoolHeader = getSchoolHeaderSummary(schoolSetting);
 
+  const ekskulKpiReport = useMemo(
+    () =>
+      buildRoleKpiReport({
+        domain: 'ekskul',
+        user,
+        targetRole: 'siswa',
+        period: activePeriod,
+        students: linkedStudent ? [linkedStudent] : [],
+        extracurriculars,
+        enrollments,
+        kokurikulerProjects: [],
+        kokurikulerAssessments: [],
+        classes: [],
+        staffUsers: [],
+        scopedStudentId: linkedStudent?.id || user.studentId,
+      }),
+    [user, activePeriod, linkedStudent, extracurriculars, enrollments]
+  );
+
+  const kokurikulerKpiReport = useMemo(
+    () =>
+      buildRoleKpiReport({
+        domain: 'kokurikuler',
+        user,
+        targetRole: 'siswa',
+        period: activePeriod,
+        students: linkedStudent ? [linkedStudent] : [],
+        extracurriculars: [],
+        enrollments: [],
+        kokurikulerProjects,
+        kokurikulerAssessments,
+        classes: [],
+        staffUsers: [],
+        scopedStudentId: linkedStudent?.id || user.studentId,
+      }),
+    [user, activePeriod, linkedStudent, kokurikulerProjects, kokurikulerAssessments]
+  );
+
   return (
     <div className="space-y-4">
       {/* Student Identity Card */}
@@ -151,6 +194,104 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
             <FileDown className="w-4 h-4" />
             <span>Unduh Rapor PDF</span>
           </button>
+        </div>
+      </div>
+
+      {/* Personal Student KPI Report: Ekstrakurikuler */}
+      <div className="sneat-card rounded-[12px] p-4 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-[#C2D5CE] dark:border-[#284756]">
+          <div>
+            <div className="flex items-center gap-2">
+              <Target className="w-4 h-4 text-[#114C5A] dark:text-[#FFC801]" />
+              <h2 className="font-display font-semibold text-base text-[#172B36] dark:text-[#F1F6F4]">
+                Laporan KPI Ekstrakurikuler Peserta Didik ({activePeriod.name})
+              </h2>
+            </div>
+            <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF] mt-0.5 tabular-nums">
+              Indeks KPI Ekskul:{' '}
+              <strong className="text-[#114C5A] dark:text-[#FFC801]">
+                {ekskulKpiReport.overallAttainmentPct}%
+              </strong>{' '}
+              · {ekskulKpiReport.achievedCount} dari {ekskulKpiReport.indicators.length} target
+              tercapai
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const safeDate = new Date().toISOString().slice(0, 10);
+                exportRoleKpiAsXlsx(
+                  ekskulKpiReport,
+                  `laporan_kpi_ekskul_siswa_${activePeriod.year}_${safeDate}.xlsx`
+                );
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#9CB8AE] dark:border-[#3A6173] bg-white dark:bg-[#1F3845] hover:bg-[#D9E8E2]/60 dark:hover:bg-[#254352] text-xs font-semibold text-[#172B36] dark:text-[#F1F6F4] whitespace-nowrap cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-[#114C5A] dark:text-[#FFC801]" />
+              <span>Export KPI Ekskul Excel</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                void generateRoleKpiPdf({
+                  report: ekskulKpiReport,
+                  schoolSetting,
+                  period: activePeriod,
+                  signerName: linkedStudent?.fullName || user.displayName,
+                  signerNip: linkedStudent?.nis || '',
+                });
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#9CB8AE] dark:border-[#3A6173] bg-[#D9E8E2] dark:bg-[#114C5A] hover:bg-[#C6DDD4] dark:hover:bg-[#165E6F] text-xs font-semibold text-[#114C5A] dark:text-[#F1F6F4] whitespace-nowrap cursor-pointer"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              <span>Unduh KPI Ekskul PDF</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5">
+          {ekskulKpiReport.indicators.map((ind) => {
+            const barTone =
+              ind.status === 'Tercapai'
+                ? 'bg-[#114C5A] dark:bg-[#FFC801]'
+                : ind.status === 'Mendekati Target'
+                ? 'bg-[#E0AD00] dark:bg-[#FFC801]'
+                : ind.status === 'Perlu Perhatian'
+                ? 'bg-[#FF9932]'
+                : 'bg-[#9CB8AE] dark:bg-[#3A6173]';
+            return (
+              <div
+                key={ind.id}
+                className="rounded-lg border border-[#C2D5CE] dark:border-[#284756] p-3 flex flex-col justify-between gap-2"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-1 text-[11px] font-semibold">
+                    <span className="text-[#3C5D68] dark:text-[#96B5AF]">{ind.category}</span>
+                    <span className="text-[#114C5A] dark:text-[#FFC801] tabular-nums">
+                      {ind.attainmentPct}%
+                    </span>
+                  </div>
+                  <p className="text-xs font-semibold text-[#172B36] dark:text-[#F1F6F4] mt-1 leading-snug">
+                    {ind.title}
+                  </p>
+                </div>
+                <div className="space-y-1.5">
+                  <div className="w-full h-1.5 rounded-full bg-[#D9E8E2] dark:bg-[#0F1F28] overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${barTone}`}
+                      style={{ width: `${ind.attainmentPct}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-1 text-[11px] tabular-nums text-[#3C5D68] dark:text-[#96B5AF]">
+                    <span>{ind.actualLabel}</span>
+                    <span>Target {ind.targetLabel}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -285,6 +426,104 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
             })}
           </div>
         )}
+      </div>
+
+      {/* Personal Student KPI Report: Kokurikuler */}
+      <div className="sneat-card rounded-[12px] p-4 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-[#C2D5CE] dark:border-[#284756]">
+          <div>
+            <div className="flex items-center gap-2">
+              <Target className="w-4 h-4 text-[#114C5A] dark:text-[#FF9932]" />
+              <h2 className="font-display font-semibold text-base text-[#172B36] dark:text-[#F1F6F4]">
+                Laporan KPI Kokurikuler Peserta Didik ({activePeriod.name})
+              </h2>
+            </div>
+            <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF] mt-0.5 tabular-nums">
+              Indeks KPI Kokurikuler:{' '}
+              <strong className="text-[#114C5A] dark:text-[#FFC801]">
+                {kokurikulerKpiReport.overallAttainmentPct}%
+              </strong>{' '}
+              · {kokurikulerKpiReport.achievedCount} dari {kokurikulerKpiReport.indicators.length}{' '}
+              target tercapai
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const safeDate = new Date().toISOString().slice(0, 10);
+                exportRoleKpiAsXlsx(
+                  kokurikulerKpiReport,
+                  `laporan_kpi_kokurikuler_siswa_${activePeriod.year}_${safeDate}.xlsx`
+                );
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#9CB8AE] dark:border-[#3A6173] bg-white dark:bg-[#1F3845] hover:bg-[#D9E8E2]/60 dark:hover:bg-[#254352] text-xs font-semibold text-[#172B36] dark:text-[#F1F6F4] whitespace-nowrap cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-[#114C5A] dark:text-[#FF9932]" />
+              <span>Export KPI Kokurikuler Excel</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                void generateRoleKpiPdf({
+                  report: kokurikulerKpiReport,
+                  schoolSetting,
+                  period: activePeriod,
+                  signerName: linkedStudent?.fullName || user.displayName,
+                  signerNip: linkedStudent?.nis || '',
+                });
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#FF9932]/60 bg-[#FF9932]/20 hover:bg-[#FF9932]/30 dark:bg-[#FF9932]/20 dark:text-[#FF9932] text-xs font-semibold text-[#172B36] whitespace-nowrap cursor-pointer"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              <span>Unduh KPI Kokurikuler PDF</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5">
+          {kokurikulerKpiReport.indicators.map((ind) => {
+            const barTone =
+              ind.status === 'Tercapai'
+                ? 'bg-[#114C5A] dark:bg-[#FFC801]'
+                : ind.status === 'Mendekati Target'
+                ? 'bg-[#E0AD00] dark:bg-[#FFC801]'
+                : ind.status === 'Perlu Perhatian'
+                ? 'bg-[#FF9932]'
+                : 'bg-[#9CB8AE] dark:bg-[#3A6173]';
+            return (
+              <div
+                key={ind.id}
+                className="rounded-lg border border-[#C2D5CE] dark:border-[#284756] p-3 flex flex-col justify-between gap-2"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-1 text-[11px] font-semibold">
+                    <span className="text-[#3C5D68] dark:text-[#96B5AF]">{ind.category}</span>
+                    <span className="text-[#114C5A] dark:text-[#FFC801] tabular-nums">
+                      {ind.attainmentPct}%
+                    </span>
+                  </div>
+                  <p className="text-xs font-semibold text-[#172B36] dark:text-[#F1F6F4] mt-1 leading-snug">
+                    {ind.title}
+                  </p>
+                </div>
+                <div className="space-y-1.5">
+                  <div className="w-full h-1.5 rounded-full bg-[#D9E8E2] dark:bg-[#0F1F28] overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${barTone}`}
+                      style={{ width: `${ind.attainmentPct}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-1 text-[11px] tabular-nums text-[#3C5D68] dark:text-[#96B5AF]">
+                    <span>{ind.actualLabel}</span>
+                    <span>Target {ind.targetLabel}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Rapor Projek Kokurikuler (e-Rapor) */}

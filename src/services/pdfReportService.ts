@@ -23,6 +23,7 @@ import {
   parseKokurikulerDimension,
   resolveKokurikulerActivities,
 } from '../utils/kokurikuler';
+import type { RoleKpiReport } from '../utils/roleKpi';
 import { getSchoolHeaderSummary } from './exportService';
 
 type JsPdfWithTable = jsPDF & {
@@ -1121,3 +1122,200 @@ export async function generateKokurikulerRekapPdf(options: {
   const safeDate = new Date().toISOString().slice(0, 10);
   doc.save(`rekap_kokurikuler_${period.year}_${safeDate}.pdf`);
 }
+
+export async function generateRoleKpiPdf(options: {
+  report: RoleKpiReport;
+  schoolSetting: SchoolSetting | null;
+  period: AcademicPeriod;
+  signerName?: string;
+  signerNip?: string;
+}): Promise<void> {
+  const { report, schoolSetting, period, signerName, signerNip } = options;
+  const school = getSchoolHeaderSummary(schoolSetting);
+  const sealPng = await getSchoolSealPngDataUrl();
+
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' }) as JsPdfWithTable;
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const marginX = 14;
+
+  const titleStartY = drawSchoolKop(doc, school, marginX, sealPng);
+
+  doc.setFont('times', 'bold');
+  doc.setFontSize(11.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(report.reportTitle.toUpperCase(), pageWidth / 2, titleStartY, { align: 'center' });
+
+  doc.setFont('times', 'normal');
+  doc.setFontSize(10);
+  doc.text(
+    `Bidang: ${report.domainLabel} · Role: ${report.roleLabel} · Tahun Ajaran ${period.year} – Semester ${period.semester} · Skor KPI: ${report.overallAttainmentPct}%`,
+    pageWidth / 2,
+    titleStartY + 5.2,
+    { align: 'center' }
+  );
+
+  const kpiHead = [
+    [
+      'Kode',
+      'Indikator Kinerja (KPI)',
+      'Kategori',
+      'Target',
+      'Capaian Aktual',
+      'Skor',
+      'Status KPI',
+      'Rekomendasi Tindak Lanjut',
+    ],
+  ];
+
+  const kpiBody = report.indicators.map((ind) => [
+    ind.code,
+    ind.title,
+    ind.category,
+    ind.targetLabel,
+    ind.actualLabel,
+    `${ind.attainmentPct}%`,
+    ind.status,
+    ind.recommendation,
+  ]);
+
+  autoTable(doc, {
+    startY: titleStartY + 10.5,
+    head: kpiHead,
+    body: kpiBody,
+    theme: 'grid',
+    showHead: 'firstPage',
+    styles: {
+      font: 'times',
+      fontSize: 8.8,
+      cellPadding: { top: 2.5, right: 2.5, bottom: 2.5, left: 2.5 },
+      textColor: [15, 23, 42],
+      lineColor: [203, 213, 225],
+      lineWidth: 0.2,
+      valign: 'middle',
+    },
+    headStyles: {
+      fillColor: [17, 76, 90],
+      textColor: [255, 255, 255],
+      font: 'times',
+      fontStyle: 'bold',
+      fontSize: 8.8,
+      halign: 'center',
+    },
+    alternateRowStyles: {
+      fillColor: [248, 250, 252],
+    },
+    columnStyles: {
+      0: { halign: 'center', cellWidth: 23 },
+      1: { halign: 'left', cellWidth: 52 },
+      2: { halign: 'center', cellWidth: 26 },
+      3: { halign: 'center', cellWidth: 26 },
+      4: { halign: 'left', cellWidth: 36 },
+      5: { halign: 'center', cellWidth: 14, fontStyle: 'bold' },
+      6: { halign: 'center', cellWidth: 28 },
+      7: { halign: 'left', cellWidth: 'auto' },
+    },
+    margin: { top: 14, left: marginX, right: marginX, bottom: 14 },
+  });
+
+  let cursorY = (doc.lastAutoTable?.finalY ?? titleStartY + 40) + 8;
+
+  if (report.breakdownRows.length > 0) {
+    if (cursorY + 36 > pageHeight - 14) {
+      doc.addPage();
+      cursorY = 18;
+    }
+
+    doc.setFont('times', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(15, 23, 42);
+    doc.text(report.breakdownTitle, marginX, cursorY);
+
+    const [col0, col1, col2, col3, col4, col5] = report.breakdownColumns;
+    autoTable(doc, {
+      startY: cursorY + 3.5,
+      head: [['No', col0, col1, col2, col3, col4, col5, 'Catatan']],
+      body: report.breakdownRows.map((row, idx) => [
+        String(idx + 1),
+        row.label,
+        row.subLabel,
+        row.metricA,
+        row.metricB,
+        row.metricC,
+        `${row.status} (${row.attainmentPct}%)`,
+        row.note,
+      ]),
+      theme: 'grid',
+      showHead: 'firstPage',
+      styles: {
+        font: 'times',
+        fontSize: 8.4,
+        cellPadding: { top: 2.2, right: 2.2, bottom: 2.2, left: 2.2 },
+        textColor: [15, 23, 42],
+        lineColor: [203, 213, 225],
+        lineWidth: 0.2,
+        valign: 'middle',
+      },
+      headStyles: {
+        fillColor: [30, 58, 138],
+        textColor: [255, 255, 255],
+        font: 'times',
+        fontStyle: 'bold',
+        fontSize: 8.5,
+        halign: 'center',
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252],
+      },
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 10 },
+        1: { halign: 'left', cellWidth: 38 },
+        2: { halign: 'left', cellWidth: 42 },
+        3: { halign: 'left', cellWidth: 34 },
+        4: { halign: 'left', cellWidth: 34 },
+        5: { halign: 'left', cellWidth: 36 },
+        6: { halign: 'center', cellWidth: 32 },
+        7: { halign: 'left', cellWidth: 'auto' },
+      },
+      margin: { top: 14, left: marginX, right: marginX, bottom: 14 },
+    });
+
+    cursorY = (doc.lastAutoTable?.finalY ?? cursorY + 30) + 10;
+  }
+
+  if (cursorY + 38 > pageHeight - 10) {
+    doc.addPage();
+    cursorY = 22;
+  }
+
+  const contentWidth = pageWidth - marginX * 2;
+  const leftCenterX = marginX + contentWidth * 0.25;
+  const rightCenterX = marginX + contentWidth * 0.75;
+  const todayFormatted = formatIndonesianWeekdayDate(new Date());
+
+  doc.setFont('times', 'normal');
+  doc.setFontSize(9.5);
+  doc.setTextColor(15, 23, 42);
+  doc.setDrawColor(15, 23, 42);
+
+  doc.text('Mengetahui,', leftCenterX, cursorY, { align: 'center' });
+  doc.text('Principal', leftCenterX, cursorY + 4.8, { align: 'center' });
+  drawCenteredTextWithUnderline(doc, school.principalName, leftCenterX, cursorY + 24);
+  doc.text(school.principalNbm, leftCenterX, cursorY + 28.8, { align: 'center' });
+
+  doc.text(`Dicetak ${todayFormatted}`, rightCenterX, cursorY, { align: 'center' });
+  doc.text(report.roleLabel, rightCenterX, cursorY + 4.8, { align: 'center' });
+  drawCenteredTextWithUnderline(
+    doc,
+    signerName || school.coordinatorName || DEFAULT_SCHOOL_IDENTITY.defaultCoordinatorName,
+    rightCenterX,
+    cursorY + 24
+  );
+  doc.text(formatSignerNbm(signerNip || school.coordinatorNbm), rightCenterX, cursorY + 28.8, {
+    align: 'center',
+  });
+
+  const safeDate = new Date().toISOString().slice(0, 10);
+  doc.save(`laporan_kpi_${report.domain}_${report.role}_${period.year}_${safeDate}.pdf`);
+}
+

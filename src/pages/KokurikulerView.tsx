@@ -16,12 +16,14 @@ import {
   Save,
   Search,
   Sparkles,
+  Target,
   Trash2,
   Unlock,
   UserPlus,
   Users,
   X,
 } from 'lucide-react';
+import { RoleKpiReportSection } from '../components/RoleKpiReportSection';
 import {
   formatIndonesianWeekdayDate,
   formatOptionalNbm,
@@ -56,6 +58,7 @@ import {
 } from '../services/pdfReportService';
 import {
   AcademicPeriod,
+  ActiveTab,
   KokurikulerActivityItem,
   KokurikulerAssessment,
   KokurikulerPhase,
@@ -102,6 +105,8 @@ interface KokurikulerViewProps {
   onSubTabChange?: (subTab: KokurikulerSubTab) => void;
   onRefreshProjects: () => Promise<void>;
   onRefreshAssessments: () => Promise<void>;
+  onNavigate?: (tab: ActiveTab, kokurikulerSubTab?: KokurikulerSubTab) => void;
+  isDark?: boolean;
   onNotify: (msg: string) => void;
 }
 
@@ -139,6 +144,8 @@ export const KokurikulerView: React.FC<KokurikulerViewProps> = ({
   onSubTabChange,
   onRefreshProjects,
   onRefreshAssessments,
+  onNavigate,
+  isDark = false,
   onNotify,
 }) => {
   const isSupervisorOnly = isReadOnlySupervisor(user.role);
@@ -1146,6 +1153,19 @@ export const KokurikulerView: React.FC<KokurikulerViewProps> = ({
           >
             <FileSpreadsheet className="w-4 h-4" />
             <span>Rekap & Rapor Kokurikuler</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => selectSubTab('kpi')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+              subTab === 'kpi'
+                ? 'bg-[#FF9932] text-[#172B36] font-semibold'
+                : 'text-[#172B36] dark:text-[#D9E8E2] hover:bg-[#D9E8E2]/60 dark:hover:bg-[#1F3845]'
+            }`}
+          >
+            <Target className="w-4 h-4" />
+            <span>Laporan KPI Kokurikuler</span>
           </button>
         </div>
 
@@ -2485,6 +2505,25 @@ export const KokurikulerView: React.FC<KokurikulerViewProps> = ({
             </div>
           )}
         </div>
+      )}
+
+      {/* TAB 4: LAPORAN KPI KOKURIKULER */}
+      {subTab === 'kpi' && (
+        <RoleKpiReportSection
+          domain="kokurikuler"
+          user={user}
+          schoolSetting={schoolSetting}
+          periods={periods}
+          activePeriod={activePeriod}
+          students={students}
+          kokurikulerProjects={projects}
+          kokurikulerAssessments={allAssessments}
+          classes={classes}
+          staffUsers={staffUsers}
+          isDark={isDark}
+          onNavigate={onNavigate}
+          onNotify={onNotify}
+        />
       )}
 
       {/* MODAL: CREATE / EDIT PROJEK KOKURIKULER */}

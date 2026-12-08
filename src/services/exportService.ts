@@ -17,6 +17,7 @@ import {
   parseKokurikulerDimension,
   resolveKokurikulerActivities,
 } from '../utils/kokurikuler';
+import type { RoleKpiReport } from '../utils/roleKpi';
 
 export type StudentImportRow = Omit<
   Student,
@@ -1158,3 +1159,146 @@ export async function parseStudentSpreadsheetFile(file: File): Promise<StudentIm
   const result = await parseStudentSpreadsheetFileDetailed(file);
   return result.rows;
 }
+
+export function exportRoleKpiAsCsv(report: RoleKpiReport, filename: string): void {
+  const indicatorHeaders = [
+    'Kode KPI',
+    'Indikator KPI',
+    'Kategori',
+    'Target',
+    'Capaian Aktual',
+    'Pencapaian (%)',
+    'Selisih / Keterangan',
+    'Status KPI',
+    'Rekomendasi Tindak Lanjut',
+  ];
+
+  const lines: string[] = [
+    [
+      report.reportTitle,
+      `Bidang: ${report.domainLabel}`,
+      `Role: ${report.roleLabel}`,
+      `Periode: ${report.periodName}`,
+    ]
+      .map(escapeCsvCell)
+      .join(','),
+    indicatorHeaders.map(escapeCsvCell).join(','),
+    ...report.indicators.map((ind) =>
+      [
+        ind.code,
+        ind.title,
+        ind.category,
+        ind.targetLabel,
+        ind.actualLabel,
+        `${ind.attainmentPct}%`,
+        ind.gapLabel,
+        ind.status,
+        ind.recommendation,
+      ]
+        .map(escapeCsvCell)
+        .join(',')
+    ),
+  ];
+
+  if (report.breakdownRows.length > 0) {
+    lines.push('');
+    lines.push(escapeCsvCell(report.breakdownTitle));
+    lines.push([...report.breakdownColumns, 'Pencapaian (%)', 'Catatan'].map(escapeCsvCell).join(','));
+    for (const row of report.breakdownRows) {
+      lines.push(
+        [
+          row.label,
+          row.subLabel,
+          row.metricA,
+          row.metricB,
+          row.metricC,
+          row.status,
+          `${row.attainmentPct}%`,
+          row.note,
+        ]
+          .map(escapeCsvCell)
+          .join(',')
+      );
+    }
+  }
+
+  const bom = '\uFEFF';
+  const blob = new Blob([bom + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+export function exportRoleKpiAsXlsx(report: RoleKpiReport, filename: string): void {
+  const kpiSheetData = report.indicators.map((ind, idx) => ({
+    No: idx + 1,
+    Bidang: report.domainLabel,
+    'Kode KPI': ind.code,
+    'Indikator KPI': ind.title,
+    Kategori: ind.category,
+    Target: ind.targetLabel,
+    'Capaian Aktual': ind.actualLabel,
+    'Pencapaian (%)': ind.attainmentPct,
+    Keterangan: ind.gapLabel,
+    Status: ind.status,
+    'Rekomendasi Tindak Lanjut': ind.recommendation,
+  }));
+
+  const kpiWorksheet = XLSX.utils.json_to_sheet(kpiSheetData);
+  kpiWorksheet['!cols'] = [
+    { wch: 6 },
+    { wch: 24 },
+    { wch: 16 },
+    { wch: 42 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 24 },
+    { wch: 14 },
+    { wch: 26 },
+    { wch: 18 },
+    { wch: 52 },
+  ];
+
+  const workbook = XLSX.utils.book_new();
+  const primarySheetName =
+    report.domain === 'ekskul' ? 'KPI Ekstrakurikuler' : 'KPI Kokurikuler';
+  XLSX.utils.book_append_sheet(workbook, kpiWorksheet, primarySheetName);
+
+  if (report.breakdownRows.length > 0) {
+    const [col0, col1, col2, col3, col4, col5] = report.breakdownColumns;
+    const breakdownData = report.breakdownRows.map((row, idx) => ({
+      No: idx + 1,
+      [col0]: row.label,
+      [col1]: row.subLabel,
+      [col2]: row.metricA,
+      [col3]: row.metricB,
+      [col4]: row.metricC,
+      [col5]: row.status,
+      'Pencapaian (%)': row.attainmentPct,
+      Catatan: row.note,
+    }));
+    const breakdownWorksheet = XLSX.utils.json_to_sheet(breakdownData);
+    breakdownWorksheet['!cols'] = [
+      { wch: 6 },
+      { wch: 28 },
+      { wch: 30 },
+      { wch: 24 },
+      { wch: 24 },
+      { wch: 26 },
+      { wch: 18 },
+      { wch: 14 },
+      { wch: 38 },
+    ];
+    const breakdownSheetName =
+      report.domain === 'ekskul' ? 'Rincian Ekskul' : 'Rincian Kokurikuler';
+    XLSX.utils.book_append_sheet(workbook, breakdownWorksheet, breakdownSheetName);
+  }
+
+  XLSX.writeFile(workbook, filename);
+}
+

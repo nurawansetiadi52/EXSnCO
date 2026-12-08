@@ -247,7 +247,9 @@ export interface KokurikulerAssessment {
   updatedAt?: unknown;
 }
 
-export type KokurikulerSubTab = 'projects' | 'grading' | 'reports';
+export type KokurikulerSubTab = 'projects' | 'grading' | 'reports' | 'kpi';
+
+export type ReportsSubTab = 'recap' | 'kpi';
 
 export type ActiveTab =
   | 'dashboard'

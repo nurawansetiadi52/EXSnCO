@@ -66,6 +66,7 @@ import {
   KokurikulerAssessment,
   KokurikulerProject,
   KokurikulerSubTab,
+  ReportsSubTab,
   RolePreviewConfig,
   SchoolClass,
   SchoolSetting,
@@ -97,6 +98,7 @@ function AppShell() {
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [kokurikulerSubTab, setKokurikulerSubTab] = useState<KokurikulerSubTab>('grading');
+  const [reportsSubTab, setReportsSubTab] = useState<ReportsSubTab>('recap');
   const [previewConfig, setPreviewConfig] = useState<RolePreviewConfig | null>(null);
   const prePreviewTabRef = useRef<ActiveTab | null>(null);
   const [isDark, setIsDark] = useState<boolean>(() => {
@@ -469,7 +471,7 @@ function AppShell() {
   };
 
   const handleSelectTab = useCallback(
-    (tab: ActiveTab, subTab?: KokurikulerSubTab) => {
+    (tab: ActiveTab, subTab?: KokurikulerSubTab, nextReportsSubTab?: ReportsSubTab) => {
       if (effectiveUser && !canAccessTab(effectiveUser.role, tab, subTab)) {
         if (tab === 'academic' && canAccessTab(effectiveUser.role, 'academic', 'reports')) {
           setActiveTab('academic');
@@ -483,6 +485,9 @@ function AppShell() {
       setActiveTab(tab);
       if (tab === 'academic' && subTab) {
         setKokurikulerSubTab(subTab);
+      }
+      if (tab === 'reports' && nextReportsSubTab) {
+        setReportsSubTab(nextReportsSubTab);
       }
     },
     [effectiveUser, notify]
@@ -583,6 +588,7 @@ function AppShell() {
       user={effectiveUser}
       activeTab={activeTab}
       kokurikulerSubTab={kokurikulerSubTab}
+      reportsSubTab={reportsSubTab}
       onSelectTab={handleSelectTab}
       activePeriod={activePeriod}
       schoolHeader={schoolHeader}
@@ -676,6 +682,8 @@ function AppShell() {
               }}
               onRefreshProjects={handleRefreshKokurikulerProjects}
               onRefreshAssessments={handleRefreshKokurikulerAssessments}
+              onNavigate={handleSelectTab}
+              isDark={isDark}
               onNotify={notify}
             />
           )}
@@ -808,6 +816,12 @@ function AppShell() {
               enrollments={effectiveEnrollments}
               subjects={subjects}
               teacherAssignments={teacherAssignments}
+              students={students}
+              classes={classes}
+              staffUsers={staffUsers}
+              activeSubTab={reportsSubTab}
+              onSubTabChange={setReportsSubTab}
+              onNavigate={handleSelectTab}
               isDark={isDark}
               onNotify={notify}
             />
