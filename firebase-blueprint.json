@@ -1,0 +1,392 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna sistem (Admin, Extracurricular Division, National Curriculum Manager, Guru/Pembina, Wali Kelas, atau Siswa/Orang Tua).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 150
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "extracurricular_division", "national_curriculum_manager", "pembina", "wali_kelas", "siswa"]
+        },
+        "isApprovedStaff": {
+          "type": "boolean"
+        },
+        "assignedClass": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "studentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "nip": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "isApprovedStaff", "assignedClass", "studentId", "nip", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Daftar UID administrator resmi sekolah.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "SchoolSetting": {
+      "title": "SchoolSetting",
+      "description": "Konfigurasi profil sekolah dan status inisialisasi data.",
+      "type": "object",
+      "properties": {
+        "schoolName": { "type": "string", "maxLength": 150 },
+        "npsn": { "type": "string", "maxLength": 30 },
+        "principalName": { "type": "string", "maxLength": 120 },
+        "principalNbm": { "type": "string", "maxLength": 40 },
+        "coordinatorName": { "type": "string", "maxLength": 120 },
+        "coordinatorNbm": { "type": "string", "maxLength": 40 },
+        "curriculumManagerName": { "type": "string", "maxLength": 120 },
+        "curriculumManagerNbm": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 300 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 120 },
+        "website": { "type": "string", "maxLength": 120 },
+        "seeded": { "type": "boolean" },
+        "updatedByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolName", "npsn", "principalName", "address", "phone", "email", "website", "seeded", "updatedByUid", "updatedAt"]
+    },
+    "AcademicPeriod": {
+      "title": "AcademicPeriod",
+      "description": "Tahun ajaran, semester aktif, dan bobot rubrik penilaian ekstrakurikuler.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "year": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "isActive": { "type": "boolean" },
+        "attendanceWeight": { "type": "number" },
+        "practiceWeight": { "type": "number" },
+        "attitudeWeight": { "type": "number" },
+        "createdByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "year", "semester", "isActive", "attendanceWeight", "practiceWeight", "attitudeWeight", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "SchoolClass": {
+      "title": "SchoolClass",
+      "description": "Master data kelas sekolah dan kurikulum yang digunakan.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "gradeLevel": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "homeroomTeacherName": { "type": "string", "maxLength": 120 },
+        "curriculum": { "type": "string", "enum": ["Kurikulum Merdeka", "Kurikulum 2013"] },
+        "createdByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "gradeLevel", "homeroomTeacherName", "curriculum", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Master data mata pelajaran sekolah.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["Umum", "Peminatan", "Muatan Lokal", "Projek P5"] },
+        "createdByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "category", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "TeacherAssignment": {
+      "title": "TeacherAssignment",
+      "description": "Relasi many-to-many penugasan Guru ke Mata Pelajaran dan Kelas.",
+      "type": "object",
+      "properties": {
+        "teacherUid": { "type": "string", "maxLength": 128 },
+        "teacherEmail": { "type": "string", "maxLength": 150 },
+        "teacherName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subjectId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "classId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "className": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "periodId": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teacherUid", "teacherEmail", "teacherName", "subjectId", "subjectName", "classId", "className", "periodId", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Data master siswa peserta ekstrakurikuler.",
+      "type": "object",
+      "properties": {
+        "nis": { "type": "string", "minLength": 1, "maxLength": 30, "pattern": "^[a-zA-Z0-9._-]+$" },
+        "nisn": { "type": "string", "maxLength": 20, "pattern": "^[a-zA-Z0-9._-]*$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "className": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "gender": { "type": "string", "enum": ["L", "P"] },
+        "status": { "type": "string", "enum": ["Aktif", "Nonaktif"] },
+        "createdByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nis", "nisn", "fullName", "className", "gender", "status", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Extracurricular": {
+      "title": "Extracurricular",
+      "description": "Unit kegiatan ekstrakurikuler beserta jadwal dan pembina penanggung jawab.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["Wajib", "Olahraga", "Seni & Budaya", "Sains & Teknologi", "Keagamaan", "Kepemimpinan"] },
+        "schedule": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "location": { "type": "string", "maxLength": 100 },
+        "pembinaUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pembinaName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "pembinaEmail": { "type": "string", "maxLength": 150 },
+        "description": { "type": "string", "maxLength": 500 },
+        "indicators": { "type": "array", "maxItems": 15 },
+        "isActive": { "type": "boolean" },
+        "createdByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "schedule", "location", "pembinaUid", "pembinaName", "pembinaEmail", "description", "isActive", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "EnrollmentAssessment": {
+      "title": "EnrollmentAssessment",
+      "description": "Keanggotaan siswa pada ekstrakurikuler beserta komponen nilai dan predikat rapor.",
+      "type": "object",
+      "properties": {
+        "ekskulId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ekskulName": { "type": "string", "maxLength": 100 },
+        "studentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentNis": { "type": "string", "maxLength": 30 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "studentClass": { "type": "string", "maxLength": 30 },
+        "periodId": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "periodName": { "type": "string", "maxLength": 80 },
+        "pembinaUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "attendanceCount": { "type": "number" },
+        "sickCount": { "type": "number" },
+        "permissionCount": { "type": "number" },
+        "alphaCount": { "type": "number" },
+        "totalMeetings": { "type": "number" },
+        "scoreAttendance": { "type": "number" },
+        "scorePractice": { "type": "number" },
+        "scoreAttitude": { "type": "number" },
+        "indicatorScores": { "type": "object" },
+        "finalScore": { "type": "number" },
+        "predicate": { "type": "string", "enum": ["A", "B", "C", "D", "-"] },
+        "description": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["Draft", "Final"] },
+        "createdByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ekskulId", "ekskulName", "studentId", "studentNis", "studentName", "studentClass",
+        "periodId", "periodName", "pembinaUid", "attendanceCount", "sickCount", "permissionCount", "alphaCount", "totalMeetings",
+        "scoreAttendance", "scorePractice", "scoreAttitude", "finalScore", "predicate",
+        "description", "status", "createdByUid", "createdAt", "updatedAt"
+      ]
+    },
+    "AttendanceSession": {
+      "title": "AttendanceSession",
+      "description": "Sesi pertemuan latihan ekstrakurikuler.",
+      "type": "object",
+      "properties": {
+        "ekskulId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "periodId": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sessionDate": { "type": "string", "maxLength": 20, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "presentCount": { "type": "number" },
+        "totalCount": { "type": "number" },
+        "createdByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ekskulId", "periodId", "sessionDate", "topic", "presentCount", "totalCount", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "AttendanceEntry": {
+      "title": "AttendanceEntry",
+      "description": "Catatan presensi individu siswa dalam satu sesi pertemuan.",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ekskulId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "studentClass": { "type": "string", "maxLength": 30 },
+        "status": { "type": "string", "enum": ["Hadir", "Izin", "Sakit", "Alpha"] },
+        "note": { "type": "string", "maxLength": 200 },
+        "updatedByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sessionId", "ekskulId", "studentId", "studentName", "studentClass", "status", "note", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "KokurikulerProject": {
+      "title": "KokurikulerProject",
+      "description": "Projek atau kegiatan kokurikuler (e-Rapor SD) beserta nama kegiatan, tujuan akhir, tema, fase, kelas sasaran, fasilitator, dan pemetaan dimensi/sub-elemen target capaian.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 150, "description": "Nama kegiatan kokurikuler utama." },
+        "theme": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phase": { "type": "string", "enum": ["Fase A", "Fase B", "Fase C"] },
+        "targetClasses": { "type": "array", "maxItems": 24 },
+        "periodId": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "periodName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "facilitatorUid": { "type": "string", "maxLength": 128 },
+        "facilitatorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "facilitatorEmail": { "type": "string", "maxLength": 150 },
+        "description": { "type": "string", "maxLength": 600, "description": "Tujuan akhir dari nama kegiatan kokurikuler utama." },
+        "activities": { "type": "array", "maxItems": 10, "description": "Daftar nama kegiatan kokurikuler beserta tujuan akhir masing-masing." },
+        "dimensions": { "type": "array", "maxItems": 12 },
+        "isActive": { "type": "boolean" },
+        "createdByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title", "theme", "phase", "targetClasses", "periodId", "periodName",
+        "facilitatorUid", "facilitatorName", "facilitatorEmail", "description",
+        "dimensions", "isActive", "createdByUid", "createdAt", "updatedAt"
+      ]
+    },
+    "KokurikulerAssessment": {
+      "title": "KokurikulerAssessment",
+      "description": "Penilaian capaian projek kokurikuler siswa (skala BB, MB, BSH, SB per dimensi/sub-elemen dan catatan proses e-Rapor).",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectTitle": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "projectTheme": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phase": { "type": "string", "enum": ["Fase A", "Fase B", "Fase C"] },
+        "studentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentNis": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "studentClass": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "periodId": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "periodName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "facilitatorUid": { "type": "string", "maxLength": 128 },
+        "dimensionScores": { "type": "object" },
+        "overallPredicate": { "type": "string", "enum": ["BB", "MB", "BSH", "SB", "-"] },
+        "processNote": { "type": "string", "maxLength": 700 },
+        "status": { "type": "string", "enum": ["Draft", "Final"] },
+        "createdByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "projectId", "projectTitle", "projectTheme", "phase", "studentId", "studentNis",
+        "studentName", "studentClass", "periodId", "periodName", "facilitatorUid",
+        "dimensionScores", "overallPredicate", "processNote", "status",
+        "createdByUid", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil pengguna dan peran RBAC dengan isolasi PII."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Daftar UID administrator terverifikasi."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SchoolSetting" },
+      "description": "Pengaturan identitas sekolah dan penanda inisialisasi data."
+    },
+    "/academicPeriods/{periodId}": {
+      "schema": { "$ref": "#/entities/AcademicPeriod" },
+      "description": "Periode semester aktif dan bobot rubrik penilaian."
+    },
+    "/classes/{classId}": {
+      "schema": { "$ref": "#/entities/SchoolClass" },
+      "description": "Data master kelas sekolah."
+    },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Data master mata pelajaran sekolah."
+    },
+    "/teacherAssignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/TeacherAssignment" },
+      "description": "Pemetaan many-to-many guru ke mata pelajaran dan kelas."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Data induk siswa aktif."
+    },
+    "/extracurriculars/{ekskulId}": {
+      "schema": { "$ref": "#/entities/Extracurricular" },
+      "description": "Daftar kegiatan ekstrakurikuler sekolah."
+    },
+    "/extracurriculars/{ekskulId}/enrollments/{enrollmentId}": {
+      "schema": { "$ref": "#/entities/EnrollmentAssessment" },
+      "description": "Subkoleksi anggota dan penilaian siswa pada ekstrakurikuler."
+    },
+    "/extracurriculars/{ekskulId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/AttendanceSession" },
+      "description": "Subkoleksi sesi pertemuan latihan."
+    },
+    "/extracurriculars/{ekskulId}/sessions/{sessionId}/entries/{entryId}": {
+      "schema": { "$ref": "#/entities/AttendanceEntry" },
+      "description": "Subkoleksi status kehadiran siswa per sesi pertemuan."
+    },
+    "/kokurikulerProjects/{projectId}": {
+      "schema": { "$ref": "#/entities/KokurikulerProject" },
+      "description": "Daftar projek dan kegiatan kokurikuler e-Rapor SD."
+    },
+    "/kokurikulerProjects/{projectId}/assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/KokurikulerAssessment" },
+      "description": "Subkoleksi penilaian capaian kokurikuler siswa per projek dan semester."
+    }
+  }
+}

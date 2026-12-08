@@ -1,0 +1,892 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedSignedIn() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedSignedIn() && (
+        request.auth.token.email == 'nurawansetiadi52@admin.sd.belajar.id' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function getUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasUserDoc() {
+      return isVerifiedSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isApprovedStaff() {
+      return hasUserDoc() && getUserDoc().isApprovedStaff == true && getUserDoc().role in [
+        'admin',
+        'extracurricular_division',
+        'national_curriculum_manager',
+        'pembina',
+        'wali_kelas'
+      ];
+    }
+
+    function isExtracurricularDivision() {
+      return hasUserDoc() && getUserDoc().isApprovedStaff == true && getUserDoc().role == 'extracurricular_division';
+    }
+
+    function isNationalCurriculumManager() {
+      return hasUserDoc() && getUserDoc().isApprovedStaff == true && getUserDoc().role == 'national_curriculum_manager';
+    }
+
+    function isPembina() {
+      return hasUserDoc() && getUserDoc().role == 'pembina';
+    }
+
+    function isWaliKelas() {
+      return hasUserDoc() && getUserDoc().role == 'wali_kelas';
+    }
+
+    function isStudentUser() {
+      return hasUserDoc() && getUserDoc().role == 'siswa';
+    }
+
+    function getLinkedStudentId() {
+      return hasUserDoc() ? getUserDoc().studentId : '';
+    }
+
+    function isEkskulPembina(ekskulData) {
+      return isPembina() && (
+        ekskulData.pembinaUid == request.auth.uid ||
+        ekskulData.createdByUid == request.auth.uid ||
+        (ekskulData.pembinaEmail != '' && ekskulData.pembinaEmail == request.auth.token.email)
+      );
+    }
+
+    function getParentEkskul(ekskulId) {
+      return get(/databases/$(database)/documents/extracurriculars/$(ekskulId)).data;
+    }
+
+    function hasEkskulAccess(ekskulId) {
+      return isAdmin() || isExtracurricularDivision() || isEkskulPembina(getParentEkskul(ekskulId));
+    }
+
+    function isKokurikulerFacilitator(projectData) {
+      return (isPembina() || isWaliKelas()) && (
+        projectData.facilitatorUid == request.auth.uid ||
+        projectData.createdByUid == request.auth.uid ||
+        (projectData.facilitatorEmail != '' && projectData.facilitatorEmail == request.auth.token.email)
+      );
+    }
+
+    function getParentKokurikuler(projectId) {
+      return get(/databases/$(database)/documents/kokurikulerProjects/$(projectId)).data;
+    }
+
+    function hasKokurikulerAccess(projectId) {
+      return isAdmin() || isExtracurricularDivision() || isKokurikulerFacilitator(getParentKokurikuler(projectId));
+    }
+
+    // 3. Entity Validation Blueprints (Create & Update)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'isApprovedStaff', 'assignedClass', 'studentId', 'nip', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'isApprovedStaff', 'assignedClass', 'studentId', 'nip', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 150
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['admin', 'extracurricular_division', 'national_curriculum_manager', 'pembina', 'wali_kelas', 'siswa']
+        && data.isApprovedStaff is bool
+        && data.assignedClass is string && data.assignedClass.size() <= 30
+        && data.studentId is string && data.studentId.size() <= 128 && (data.studentId == '' || isValidId(data.studentId))
+        && data.nip is string && data.nip.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 150
+        && data.grantedAt is timestamp;
+    }
+
+    function isValidSchoolSetting(data) {
+      return data.keys().hasAll(['schoolName', 'npsn', 'principalName', 'address', 'phone', 'email', 'website', 'seeded', 'updatedByUid', 'updatedAt'])
+        && data.keys().hasOnly([
+          'schoolName', 'npsn', 'principalName', 'principalNbm',
+          'coordinatorName', 'coordinatorNbm', 'curriculumManagerName', 'curriculumManagerNbm',
+          'address', 'phone', 'email', 'website', 'seeded', 'updatedByUid', 'updatedAt'
+        ])
+        && data.schoolName is string && data.schoolName.size() >= 1 && data.schoolName.size() <= 150
+        && data.npsn is string && data.npsn.size() <= 30
+        && data.principalName is string && data.principalName.size() <= 120
+        && (!('principalNbm' in data) || (data.principalNbm is string && data.principalNbm.size() <= 40))
+        && (!('coordinatorName' in data) || (data.coordinatorName is string && data.coordinatorName.size() <= 120))
+        && (!('coordinatorNbm' in data) || (data.coordinatorNbm is string && data.coordinatorNbm.size() <= 40))
+        && (!('curriculumManagerName' in data) || (data.curriculumManagerName is string && data.curriculumManagerName.size() <= 120))
+        && (!('curriculumManagerNbm' in data) || (data.curriculumManagerNbm is string && data.curriculumManagerNbm.size() <= 40))
+        && data.address is string && data.address.size() <= 300
+        && data.phone is string && data.phone.size() <= 40
+        && data.email is string && data.email.size() <= 120
+        && data.website is string && data.website.size() <= 120
+        && data.seeded is bool
+        && isValidId(data.updatedByUid)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAcademicPeriod(data) {
+      return data.keys().hasAll(['name', 'year', 'semester', 'isActive', 'attendanceWeight', 'practiceWeight', 'attitudeWeight', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'year', 'semester', 'isActive', 'attendanceWeight', 'practiceWeight', 'attitudeWeight', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 3 && data.name.size() <= 80
+        && data.year is string && data.year.size() >= 4 && data.year.size() <= 20
+        && data.semester in ['Ganjil', 'Genap']
+        && data.isActive is bool
+        && data.attendanceWeight is number && data.attendanceWeight >= 0 && data.attendanceWeight <= 100
+        && data.practiceWeight is number && data.practiceWeight >= 0 && data.practiceWeight <= 100
+        && data.attitudeWeight is number && data.attitudeWeight >= 0 && data.attitudeWeight <= 100
+        && (data.attendanceWeight + data.practiceWeight + data.attitudeWeight) == 100
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSchoolClass(data) {
+      return data.keys().hasAll(['name', 'gradeLevel', 'homeroomTeacherName', 'curriculum', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'gradeLevel', 'homeroomTeacherName', 'curriculum', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 30
+        && data.gradeLevel is string && data.gradeLevel.size() >= 1 && data.gradeLevel.size() <= 20
+        && data.homeroomTeacherName is string && data.homeroomTeacherName.size() <= 120
+        && data.curriculum in ['Kurikulum Merdeka', 'Kurikulum 2013']
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubject(data) {
+      return data.keys().hasAll(['code', 'name', 'category', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'name', 'category', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 20
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.category in ['Umum', 'Peminatan', 'Muatan Lokal', 'Projek P5']
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeacherAssignment(data) {
+      return data.keys().hasAll(['teacherUid', 'teacherEmail', 'teacherName', 'subjectId', 'subjectName', 'classId', 'className', 'periodId', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['teacherUid', 'teacherEmail', 'teacherName', 'subjectId', 'subjectName', 'classId', 'className', 'periodId', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.teacherUid is string && data.teacherUid.size() <= 128 && (data.teacherUid == '' || isValidId(data.teacherUid))
+        && data.teacherEmail is string && data.teacherEmail.size() <= 150
+        && data.teacherName is string && data.teacherName.size() >= 1 && data.teacherName.size() <= 120
+        && isValidId(data.subjectId)
+        && data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 100
+        && isValidId(data.classId)
+        && data.className is string && data.className.size() >= 1 && data.className.size() <= 30
+        && isValidId(data.periodId) && data.periodId.size() <= 80
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll(['nis', 'nisn', 'fullName', 'className', 'gender', 'status', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['nis', 'nisn', 'fullName', 'className', 'gender', 'status', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.nis is string && data.nis.size() >= 1 && data.nis.size() <= 30 && data.nis.matches('^[a-zA-Z0-9._\\-]+$')
+        && data.nisn is string && data.nisn.size() <= 20 && (data.nisn == '' || data.nisn.matches('^[a-zA-Z0-9._\\-]+$'))
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.className is string && data.className.size() >= 1 && data.className.size() <= 30
+        && data.gender in ['L', 'P']
+        && data.status in ['Aktif', 'Nonaktif']
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExtracurricular(data) {
+      return data.keys().hasAll(['name', 'category', 'schedule', 'location', 'pembinaUid', 'pembinaName', 'pembinaEmail', 'description', 'isActive', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'category', 'schedule', 'location', 'pembinaUid', 'pembinaName', 'pembinaEmail', 'description', 'indicators', 'isActive', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.category in ['Wajib', 'Olahraga', 'Seni & Budaya', 'Sains & Teknologi', 'Keagamaan', 'Kepemimpinan']
+        && data.schedule is string && data.schedule.size() >= 1 && data.schedule.size() <= 100
+        && data.location is string && data.location.size() <= 100
+        && data.pembinaUid is string && data.pembinaUid.size() <= 128 && (data.pembinaUid == '' || isValidId(data.pembinaUid))
+        && data.pembinaName is string && data.pembinaName.size() >= 1 && data.pembinaName.size() <= 120
+        && data.pembinaEmail is string && data.pembinaEmail.size() <= 150
+        && data.description is string && data.description.size() <= 500
+        && (!('indicators' in data) || (data.indicators is list && data.indicators.size() <= 15 && (data.indicators.size() == 0 || (data.indicators[0] is string && data.indicators[0].size() >= 1 && data.indicators[0].size() <= 100))))
+        && data.isActive is bool
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEnrollment(data, ekskulId) {
+      return data.keys().hasAll([
+          'ekskulId', 'ekskulName', 'studentId', 'studentNis', 'studentName', 'studentClass',
+          'periodId', 'periodName', 'pembinaUid', 'attendanceCount', 'sickCount', 'permissionCount', 'alphaCount', 'totalMeetings',
+          'scoreAttendance', 'scorePractice', 'scoreAttitude', 'finalScore', 'predicate',
+          'description', 'status', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ekskulId', 'ekskulName', 'studentId', 'studentNis', 'studentName', 'studentClass',
+          'periodId', 'periodName', 'pembinaUid', 'attendanceCount', 'sickCount', 'permissionCount', 'alphaCount', 'totalMeetings',
+          'scoreAttendance', 'scorePractice', 'scoreAttitude', 'indicatorScores', 'finalScore', 'predicate',
+          'description', 'status', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.ekskulId == ekskulId
+        && data.ekskulName is string && data.ekskulName.size() >= 1 && data.ekskulName.size() <= 100
+        && isValidId(data.studentId)
+        && data.studentNis is string && data.studentNis.size() >= 1 && data.studentNis.size() <= 30
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
+        && data.studentClass is string && data.studentClass.size() >= 1 && data.studentClass.size() <= 30
+        && isValidId(data.periodId) && data.periodId.size() <= 80
+        && data.periodName is string && data.periodName.size() >= 1 && data.periodName.size() <= 80
+        && data.pembinaUid is string && data.pembinaUid.size() <= 128 && (data.pembinaUid == '' || isValidId(data.pembinaUid))
+        && data.attendanceCount is number && data.attendanceCount >= 0 && data.attendanceCount <= 500
+        && data.sickCount is number && data.sickCount >= 0 && data.sickCount <= 500
+        && data.permissionCount is number && data.permissionCount >= 0 && data.permissionCount <= 500
+        && data.alphaCount is number && data.alphaCount >= 0 && data.alphaCount <= 500
+        && data.totalMeetings is number && data.totalMeetings >= 0 && data.totalMeetings <= 500
+        && data.scoreAttendance is number && data.scoreAttendance >= 0 && data.scoreAttendance <= 100
+        && data.scorePractice is number && data.scorePractice >= 0 && data.scorePractice <= 100
+        && data.scoreAttitude is number && data.scoreAttitude >= 0 && data.scoreAttitude <= 100
+        && (!('indicatorScores' in data) || (data.indicatorScores is map && data.indicatorScores.size() <= 15))
+        && data.finalScore is number && data.finalScore >= 0 && data.finalScore <= 100
+        && data.predicate in ['A', 'B', 'C', 'D', '-']
+        && data.description is string && data.description.size() <= 500
+        && data.status in ['Draft', 'Final']
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSession(data, ekskulId) {
+      return data.keys().hasAll(['ekskulId', 'periodId', 'sessionDate', 'topic', 'presentCount', 'totalCount', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ekskulId', 'periodId', 'sessionDate', 'topic', 'presentCount', 'totalCount', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.ekskulId == ekskulId
+        && isValidId(data.periodId) && data.periodId.size() <= 80
+        && data.sessionDate is string && data.sessionDate.size() == 10 && data.sessionDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 150
+        && data.presentCount is number && data.presentCount >= 0 && data.presentCount <= 500
+        && data.totalCount is number && data.totalCount >= 0 && data.totalCount <= 500
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSessionEntry(data, ekskulId, sessionId) {
+      return data.keys().hasAll(['sessionId', 'ekskulId', 'studentId', 'studentName', 'studentClass', 'status', 'note', 'updatedByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['sessionId', 'ekskulId', 'studentId', 'studentName', 'studentClass', 'status', 'note', 'updatedByUid', 'createdAt', 'updatedAt'])
+        && data.sessionId == sessionId
+        && data.ekskulId == ekskulId
+        && isValidId(data.studentId)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
+        && data.studentClass is string && data.studentClass.size() >= 1 && data.studentClass.size() <= 30
+        && data.status in ['Hadir', 'Izin', 'Sakit', 'Alpha']
+        && data.note is string && data.note.size() <= 200
+        && isValidId(data.updatedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidKokurikulerProject(data) {
+      return data.keys().hasAll([
+          'title', 'theme', 'phase', 'targetClasses', 'periodId', 'periodName',
+          'facilitatorUid', 'facilitatorName', 'facilitatorEmail', 'description',
+          'dimensions', 'isActive', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'theme', 'phase', 'targetClasses', 'periodId', 'periodName',
+          'facilitatorUid', 'facilitatorName', 'facilitatorEmail', 'description',
+          'activities', 'dimensions', 'isActive', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 150
+        && data.theme is string && data.theme.size() >= 1 && data.theme.size() <= 100
+        && data.phase in ['Fase A', 'Fase B', 'Fase C']
+        && data.targetClasses is list && data.targetClasses.size() <= 24
+        && (data.targetClasses.size() == 0 || (data.targetClasses[0] is string && data.targetClasses[0].size() >= 1 && data.targetClasses[0].size() <= 30))
+        && isValidId(data.periodId) && data.periodId.size() <= 80
+        && data.periodName is string && data.periodName.size() >= 1 && data.periodName.size() <= 80
+        && data.facilitatorUid is string && data.facilitatorUid.size() <= 128 && (data.facilitatorUid == '' || isValidId(data.facilitatorUid))
+        && data.facilitatorName is string && data.facilitatorName.size() >= 1 && data.facilitatorName.size() <= 120
+        && data.facilitatorEmail is string && data.facilitatorEmail.size() <= 150
+        && data.description is string && data.description.size() <= 600
+        && (!('activities' in data) || (
+          data.activities is list
+          && data.activities.size() <= 10
+          && (
+            data.activities.size() == 0 || (
+              data.activities[0] is map
+              && data.activities[0].keys().hasAll(['name', 'finalGoal'])
+              && data.activities[0].keys().hasOnly(['name', 'finalGoal'])
+              && data.activities[0].name is string
+              && data.activities[0].name.size() >= 1
+              && data.activities[0].name.size() <= 150
+              && data.activities[0].finalGoal is string
+              && data.activities[0].finalGoal.size() <= 600
+            )
+          )
+        ))
+        && data.dimensions is list && data.dimensions.size() >= 1 && data.dimensions.size() <= 12
+        && data.dimensions[0] is string && data.dimensions[0].size() >= 1 && data.dimensions[0].size() <= 240
+        && data.isActive is bool
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidKokurikulerAssessment(data, projectId) {
+      return data.keys().hasAll([
+          'projectId', 'projectTitle', 'projectTheme', 'phase', 'studentId', 'studentNis',
+          'studentName', 'studentClass', 'periodId', 'periodName', 'facilitatorUid',
+          'dimensionScores', 'overallPredicate', 'processNote', 'status',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'projectId', 'projectTitle', 'projectTheme', 'phase', 'studentId', 'studentNis',
+          'studentName', 'studentClass', 'periodId', 'periodName', 'facilitatorUid',
+          'dimensionScores', 'overallPredicate', 'processNote', 'status',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.projectId == projectId
+        && data.projectTitle is string && data.projectTitle.size() >= 1 && data.projectTitle.size() <= 150
+        && data.projectTheme is string && data.projectTheme.size() >= 1 && data.projectTheme.size() <= 100
+        && data.phase in ['Fase A', 'Fase B', 'Fase C']
+        && isValidId(data.studentId)
+        && data.studentNis is string && data.studentNis.size() >= 1 && data.studentNis.size() <= 30
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
+        && data.studentClass is string && data.studentClass.size() >= 1 && data.studentClass.size() <= 30
+        && isValidId(data.periodId) && data.periodId.size() <= 80
+        && data.periodName is string && data.periodName.size() >= 1 && data.periodName.size() <= 80
+        && data.facilitatorUid is string && data.facilitatorUid.size() <= 128 && (data.facilitatorUid == '' || isValidId(data.facilitatorUid))
+        && data.dimensionScores is map && data.dimensionScores.size() <= 12
+        && data.overallPredicate in ['BB', 'MB', 'BSH', 'SB', '-']
+        && data.processNote is string && data.processNote.size() <= 700
+        && data.status in ['Draft', 'Final']
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (incoming().role in ['extracurricular_division', 'national_curriculum_manager', 'pembina', 'wali_kelas', 'siswa'] && incoming().isApprovedStaff == false && incoming().studentId == '')
+        );
+      allow update: if isVerifiedSignedIn()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().isApprovedStaff == existing().isApprovedStaff
+            && incoming().assignedClass == existing().assignedClass
+            && incoming().studentId == existing().studentId
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'nip', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedSignedIn()
+        && isValidId(userId)
+        && isValidAdminRecord(incoming())
+        && incoming().grantedAt == request.time
+        && (
+          (isOwner(userId) && request.auth.token.email == 'nurawansetiadi52@admin.sd.belajar.id') ||
+          isAdmin()
+        );
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid;
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && isVerifiedSignedIn();
+      allow list: if isAdmin() || isApprovedStaff();
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && isValidSchoolSetting(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && isValidSchoolSetting(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'schoolName', 'npsn', 'principalName', 'principalNbm',
+          'coordinatorName', 'coordinatorNbm', 'curriculumManagerName', 'curriculumManagerNbm',
+          'address', 'phone', 'email', 'website', 'seeded', 'updatedByUid', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /academicPeriods/{periodId} {
+      allow get: if isValidId(periodId) && isVerifiedSignedIn();
+      allow list: if isVerifiedSignedIn() && (isAdmin() || isApprovedStaff() || resource.data.isActive == true || resource.data.createdByUid == request.auth.uid);
+      allow create: if isAdmin()
+        && isValidId(periodId)
+        && isValidAcademicPeriod(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(periodId)
+        && isValidAcademicPeriod(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'year', 'semester', 'isActive', 'attendanceWeight', 'practiceWeight', 'attitudeWeight', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(periodId);
+    }
+
+    match /classes/{classId} {
+      allow get: if isValidId(classId) && (isAdmin() || isApprovedStaff());
+      allow list: if isVerifiedSignedIn() && (isAdmin() || isApprovedStaff() || resource.data.createdByUid == request.auth.uid);
+      allow create: if isAdmin()
+        && isValidId(classId)
+        && isValidSchoolClass(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(classId)
+        && isValidSchoolClass(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'gradeLevel', 'homeroomTeacherName', 'curriculum', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(classId);
+    }
+
+    match /subjects/{subjectId} {
+      allow get: if isValidId(subjectId) && (isAdmin() || isApprovedStaff());
+      allow list: if isVerifiedSignedIn() && (isAdmin() || isApprovedStaff() || resource.data.createdByUid == request.auth.uid);
+      allow create: if isAdmin()
+        && isValidId(subjectId)
+        && isValidSubject(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(subjectId)
+        && isValidSubject(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['code', 'name', 'category', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(subjectId);
+    }
+
+    match /teacherAssignments/{assignmentId} {
+      allow get: if isValidId(assignmentId) && (
+        isAdmin() ||
+        isExtracurricularDivision() ||
+        isNationalCurriculumManager() ||
+        (isVerifiedSignedIn() && (existing().teacherUid == request.auth.uid || existing().teacherEmail == request.auth.token.email))
+      );
+      allow list: if isVerifiedSignedIn() && (
+        isAdmin() ||
+        isExtracurricularDivision() ||
+        isNationalCurriculumManager() ||
+        resource.data.teacherUid == request.auth.uid ||
+        resource.data.teacherEmail == request.auth.token.email
+      );
+      allow create: if isAdmin()
+        && isValidId(assignmentId)
+        && isValidTeacherAssignment(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(assignmentId)
+        && isValidTeacherAssignment(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(assignmentId);
+    }
+
+    match /students/{studentId} {
+      allow get: if isValidId(studentId) && (
+        isAdmin() ||
+        isApprovedStaff() ||
+        (isStudentUser() && getLinkedStudentId() == studentId) ||
+        (isVerifiedSignedIn() && existing().createdByUid == request.auth.uid)
+      );
+      allow list: if isVerifiedSignedIn() && (
+        isAdmin() ||
+        isApprovedStaff() ||
+        resource.data.createdByUid == request.auth.uid
+      );
+      allow create: if isVerifiedSignedIn()
+        && isValidId(studentId)
+        && isValidStudent(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || isExtracurricularDivision());
+      allow update: if isVerifiedSignedIn()
+        && isValidId(studentId)
+        && isValidStudent(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isExtracurricularDivision()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['nis', 'nisn', 'fullName', 'className', 'gender', 'status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(studentId) && (
+        isAdmin() ||
+        (isExtracurricularDivision() && existing().createdByUid == request.auth.uid)
+      );
+    }
+
+    match /extracurriculars/{ekskulId} {
+      allow get: if isValidId(ekskulId) && (
+        isAdmin() ||
+        isApprovedStaff() ||
+        isStudentUser() ||
+        isEkskulPembina(existing())
+      );
+      allow list: if isVerifiedSignedIn() && (
+        isAdmin() ||
+        isApprovedStaff() ||
+        (isStudentUser() && resource.data.isActive == true) ||
+        resource.data.pembinaUid == request.auth.uid ||
+        resource.data.createdByUid == request.auth.uid ||
+        resource.data.pembinaEmail == request.auth.token.email
+      );
+      allow create: if isVerifiedSignedIn()
+        && isValidId(ekskulId)
+        && isValidExtracurricular(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          isExtracurricularDivision() ||
+          (isPembina() && incoming().pembinaUid == request.auth.uid)
+        );
+      allow update: if isVerifiedSignedIn()
+        && isValidId(ekskulId)
+        && isValidExtracurricular(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          isExtracurricularDivision() ||
+          (
+            isEkskulPembina(existing())
+            && incoming().pembinaUid == existing().pembinaUid
+            && incoming().pembinaEmail == existing().pembinaEmail
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'schedule', 'location', 'pembinaName', 'description', 'indicators', 'isActive', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(ekskulId) && (
+        isAdmin() ||
+        isExtracurricularDivision() ||
+        (isPembina() && existing().createdByUid == request.auth.uid)
+      );
+
+      // Subcollection: Enrollments & Assessments (Master Gate via parent Ekstrakurikuler)
+      match /enrollments/{enrollmentId} {
+        allow get: if isValidId(ekskulId) && isValidId(enrollmentId) && (
+          hasEkskulAccess(ekskulId) ||
+          isApprovedStaff() ||
+          (isStudentUser() && existing().studentId == getLinkedStudentId())
+        );
+        allow list: if isValidId(ekskulId) && isVerifiedSignedIn() && (
+          isAdmin() ||
+          isApprovedStaff() ||
+          (isStudentUser() && resource.data.studentId == getLinkedStudentId()) ||
+          resource.data.pembinaUid == request.auth.uid ||
+          resource.data.createdByUid == request.auth.uid ||
+          hasEkskulAccess(ekskulId)
+        );
+        allow create: if isVerifiedSignedIn()
+          && isValidId(ekskulId)
+          && isValidId(enrollmentId)
+          && isValidEnrollment(incoming(), ekskulId)
+          && incoming().createdByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/extracurriculars/$(ekskulId))
+          && exists(/databases/$(database)/documents/students/$(incoming().studentId))
+          && hasEkskulAccess(ekskulId);
+        allow update: if isVerifiedSignedIn()
+          && isValidId(ekskulId)
+          && isValidId(enrollmentId)
+          && isValidEnrollment(incoming(), ekskulId)
+          && incoming().ekskulId == existing().ekskulId
+          && incoming().studentId == existing().studentId
+          && incoming().periodId == existing().periodId
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            isExtracurricularDivision() ||
+            (
+              hasEkskulAccess(ekskulId)
+              && existing().status != 'Final'
+              && (
+                incoming().diff(existing()).affectedKeys().hasOnly(['attendanceCount', 'sickCount', 'permissionCount', 'alphaCount', 'totalMeetings', 'scoreAttendance', 'finalScore', 'predicate', 'updatedAt']) ||
+                incoming().diff(existing()).affectedKeys().hasOnly(['scoreAttendance', 'scorePractice', 'scoreAttitude', 'indicatorScores', 'finalScore', 'predicate', 'description', 'status', 'attendanceCount', 'sickCount', 'permissionCount', 'alphaCount', 'totalMeetings', 'updatedAt'])
+              )
+            )
+          );
+        allow delete: if isValidId(ekskulId) && isValidId(enrollmentId) && (
+          isAdmin() ||
+          isExtracurricularDivision() ||
+          (hasEkskulAccess(ekskulId) && existing().status != 'Final')
+        );
+      }
+
+      // Subcollection: Attendance Sessions (Master Gate via parent Ekstrakurikuler)
+      match /sessions/{sessionId} {
+        allow get: if isValidId(ekskulId) && isValidId(sessionId) && hasEkskulAccess(ekskulId);
+        allow list: if isValidId(ekskulId) && isVerifiedSignedIn() && (
+          isAdmin() ||
+          resource.data.createdByUid == request.auth.uid ||
+          hasEkskulAccess(ekskulId)
+        );
+        allow create: if isVerifiedSignedIn()
+          && isValidId(ekskulId)
+          && isValidId(sessionId)
+          && isValidSession(incoming(), ekskulId)
+          && incoming().createdByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/extracurriculars/$(ekskulId))
+          && hasEkskulAccess(ekskulId);
+        allow update: if isVerifiedSignedIn()
+          && isValidId(ekskulId)
+          && isValidId(sessionId)
+          && isValidSession(incoming(), ekskulId)
+          && incoming().ekskulId == existing().ekskulId
+          && incoming().periodId == existing().periodId
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && hasEkskulAccess(ekskulId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['sessionDate', 'topic', 'presentCount', 'totalCount', 'updatedAt']);
+        allow delete: if isValidId(ekskulId) && isValidId(sessionId) && hasEkskulAccess(ekskulId);
+
+        // Subcollection: Session Attendance Entries
+        match /entries/{entryId} {
+          allow get: if isValidId(ekskulId) && isValidId(sessionId) && isValidId(entryId) && hasEkskulAccess(ekskulId);
+          allow list: if isValidId(ekskulId) && isValidId(sessionId) && isVerifiedSignedIn() && (
+            isAdmin() ||
+            resource.data.updatedByUid == request.auth.uid ||
+            hasEkskulAccess(ekskulId)
+          );
+          allow create: if isVerifiedSignedIn()
+            && isValidId(ekskulId)
+            && isValidId(sessionId)
+            && isValidId(entryId)
+            && isValidSessionEntry(incoming(), ekskulId, sessionId)
+            && incoming().updatedByUid == request.auth.uid
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && existsAfter(/databases/$(database)/documents/extracurriculars/$(ekskulId)/sessions/$(sessionId))
+            && hasEkskulAccess(ekskulId);
+          allow update: if isVerifiedSignedIn()
+            && isValidId(ekskulId)
+            && isValidId(sessionId)
+            && isValidId(entryId)
+            && isValidSessionEntry(incoming(), ekskulId, sessionId)
+            && incoming().sessionId == existing().sessionId
+            && incoming().ekskulId == existing().ekskulId
+            && incoming().studentId == existing().studentId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedByUid == request.auth.uid
+            && incoming().updatedAt == request.time
+            && hasEkskulAccess(ekskulId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note', 'updatedByUid', 'updatedAt']);
+          allow delete: if isValidId(ekskulId) && isValidId(sessionId) && isValidId(entryId) && hasEkskulAccess(ekskulId);
+        }
+      }
+    }
+
+    // Kokurikuler Projects & e-Rapor Assessments
+    match /kokurikulerProjects/{projectId} {
+      allow get: if isValidId(projectId) && (
+        isAdmin() ||
+        isApprovedStaff() ||
+        isStudentUser() ||
+        isKokurikulerFacilitator(existing())
+      );
+      allow list: if isVerifiedSignedIn() && (
+        isAdmin() ||
+        isApprovedStaff() ||
+        (isStudentUser() && resource.data.isActive == true) ||
+        resource.data.facilitatorUid == request.auth.uid ||
+        resource.data.createdByUid == request.auth.uid ||
+        resource.data.facilitatorEmail == request.auth.token.email
+      );
+      allow create: if isVerifiedSignedIn()
+        && isValidId(projectId)
+        && isValidKokurikulerProject(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          isExtracurricularDivision() ||
+          ((isPembina() || isWaliKelas()) && incoming().facilitatorUid == request.auth.uid)
+        );
+      allow update: if isVerifiedSignedIn()
+        && isValidId(projectId)
+        && isValidKokurikulerProject(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          isExtracurricularDivision() ||
+          (
+            isKokurikulerFacilitator(existing())
+            && incoming().facilitatorUid == existing().facilitatorUid
+            && incoming().facilitatorEmail == existing().facilitatorEmail
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'theme', 'phase', 'targetClasses', 'periodId', 'periodName',
+              'facilitatorName', 'description', 'activities', 'dimensions', 'isActive', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(projectId) && (
+        isAdmin() ||
+        isExtracurricularDivision() ||
+        ((isPembina() || isWaliKelas()) && existing().createdByUid == request.auth.uid)
+      );
+
+      // Subcollection: Kokurikuler Student Assessments (Master Gate via parent Projek Kokurikuler)
+      match /assessments/{assessmentId} {
+        allow get: if isValidId(projectId) && isValidId(assessmentId) && (
+          hasKokurikulerAccess(projectId) ||
+          isApprovedStaff() ||
+          (isStudentUser() && existing().studentId == getLinkedStudentId())
+        );
+        allow list: if isValidId(projectId) && isVerifiedSignedIn() && (
+          isAdmin() ||
+          isApprovedStaff() ||
+          (isStudentUser() && resource.data.studentId == getLinkedStudentId()) ||
+          resource.data.facilitatorUid == request.auth.uid ||
+          resource.data.createdByUid == request.auth.uid ||
+          hasKokurikulerAccess(projectId)
+        );
+        allow create: if isVerifiedSignedIn()
+          && isValidId(projectId)
+          && isValidId(assessmentId)
+          && isValidKokurikulerAssessment(incoming(), projectId)
+          && incoming().createdByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/kokurikulerProjects/$(projectId))
+          && exists(/databases/$(database)/documents/students/$(incoming().studentId))
+          && hasKokurikulerAccess(projectId);
+        allow update: if isVerifiedSignedIn()
+          && isValidId(projectId)
+          && isValidId(assessmentId)
+          && isValidKokurikulerAssessment(incoming(), projectId)
+          && incoming().projectId == existing().projectId
+          && incoming().studentId == existing().studentId
+          && incoming().periodId == existing().periodId
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            isExtracurricularDivision() ||
+            (
+              hasKokurikulerAccess(projectId)
+              && existing().status != 'Final'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'projectTitle', 'projectTheme', 'phase', 'dimensionScores',
+                'overallPredicate', 'processNote', 'status', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(projectId) && isValidId(assessmentId) && (
+          isAdmin() ||
+          isExtracurricularDivision() ||
+          (hasKokurikulerAccess(projectId) && existing().status != 'Final')
+        );
+      }
+    }
+
+    // CollectionGroup query support for Admin, Approved Staff (Division, NCM, Wali Kelas, Pembina), and Linked Student/Parent
+    match /{path=**}/enrollments/{enrollmentId} {
+      allow list: if isVerifiedSignedIn() && (
+        isAdmin() ||
+        isApprovedStaff() ||
+        (isStudentUser() && resource.data.studentId == getLinkedStudentId()) ||
+        resource.data.pembinaUid == request.auth.uid ||
+        resource.data.createdByUid == request.auth.uid
+      );
+    }
+
+    match /{path=**}/assessments/{assessmentId} {
+      allow list: if isVerifiedSignedIn() && (
+        isAdmin() ||
+        isApprovedStaff() ||
+        (isStudentUser() && resource.data.studentId == getLinkedStudentId()) ||
+        resource.data.facilitatorUid == request.auth.uid ||
+        resource.data.createdByUid == request.auth.uid
+      );
+    }
+  }
+}

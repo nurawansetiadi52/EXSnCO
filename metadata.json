@@ -1,0 +1,6 @@
+{
+  "name": "SiskaEkskul — Sistem Informasi Penilaian Ekstrakurikuler Sekolah",
+  "description": "Sistem Informasi Penilaian, Presensi, dan Rekap Rapor Ekstrakurikuler Sekolah berbasis Web.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,195 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.375rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.75rem;
+
+  --color-portal-bg: #f1f6f4;
+  --color-portal-card: #ffffff;
+  --color-portal-border: #c2d5ce;
+  --color-portal-sidebar: #ffffff;
+  --color-portal-sidebar-active: #114c5a;
+  --color-portal-primary: #114c5a;
+  --color-portal-primary-hover: #0d3c47;
+  --color-portal-accent: #ffc801;
+  --color-portal-saffron: #ff9932;
+  --color-portal-mint: #d9e8e2;
+  --color-portal-noir: #172b36;
+  --color-portal-danger: #dc2626;
+  --color-portal-text: #1d3542;
+  --color-portal-muted: #3c5d68;
+}
+
+:root {
+  --sneat-primary: #114c5a;
+  --sneat-primary-hover: #0d3c47;
+  --sneat-accent: #ffc801;
+  --sneat-saffron: #ff9932;
+  --sneat-bg: #f1f6f4;
+  --sneat-card: #ffffff;
+  --sneat-surface-subtle: #d9e8e2;
+  --sneat-surface-hover: #e5efea;
+  --sneat-text: #1d3542;
+  --sneat-heading: #172b36;
+  --sneat-muted: #3c5d68;
+  --sneat-border: #c2d5ce;
+  --sneat-border-strong: #9cb8ae;
+  --sneat-shadow: 0 2px 8px 0 rgba(23, 43, 54, 0.08);
+}
+
+.dark {
+  --sneat-primary: #ffc801;
+  --sneat-primary-hover: #e5b400;
+  --sneat-accent: #ffc801;
+  --sneat-saffron: #ff9932;
+  --sneat-bg: #0f1f28;
+  --sneat-card: #172b36;
+  --sneat-surface-subtle: #1f3845;
+  --sneat-surface-hover: #254352;
+  --sneat-text: #d9e8e2;
+  --sneat-heading: #f1f6f4;
+  --sneat-muted: #96b5af;
+  --sneat-border: #284756;
+  --sneat-border-strong: #3a6173;
+  --sneat-shadow: 0 2px 12px 0 rgba(7, 15, 20, 0.45);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    color: var(--sneat-text);
+    background-color: var(--sneat-bg);
+  }
+
+  body {
+    font-size: 0.875rem;
+    line-height: 1.42;
+    color: var(--sneat-text);
+    background-color: var(--sneat-bg);
+    transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  table,
+  th,
+  td,
+  input[type="number"],
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+}
+
+/* Sneat card surface with proportional Mystic Mint / Oceanic Noir contrast */
+.sneat-card {
+  background-color: var(--sneat-card);
+  border: 1px solid var(--sneat-border);
+  box-shadow: var(--sneat-shadow);
+  transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sneat-surface-subtle {
+  background-color: var(--sneat-surface-subtle);
+  border: 1px solid var(--sneat-border);
+}
+
+.sneat-table-head {
+  background-color: var(--sneat-surface-subtle);
+  border-bottom: 1px solid var(--sneat-border-strong);
+  color: var(--sneat-heading);
+}
+
+.sneat-input {
+  background-color: var(--sneat-card);
+  border: 1px solid var(--sneat-border-strong);
+  color: var(--sneat-heading);
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.sneat-input:focus {
+  outline: none;
+  border-color: var(--sneat-primary);
+  box-shadow: 0 0 0 3px rgba(17, 76, 90, 0.16);
+}
+
+.dark .sneat-input {
+  background-color: var(--sneat-surface-subtle);
+}
+
+.dark .sneat-input:focus {
+  box-shadow: 0 0 0 3px rgba(255, 200, 1, 0.22);
+}
+
+/* Print optimization for Rapor Ekstrakurikuler */
+@media print {
+  @page {
+    size: auto;
+    margin: 12mm;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-table {
+    display: block !important;
+  }
+
+  .print-modal-root {
+    position: static !important;
+    inset: auto !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  .print-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    max-height: none !important;
+    max-width: none !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .sneat-card {
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+  }
+}
