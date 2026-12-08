@@ -38,7 +38,63 @@ export default defineConfig(() => {
     },
     build: {
       outDir: 'dist',
-      chunkSizeWarningLimit: 3500,
+      chunkSizeWarningLimit: 500,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vendor-react',
+                test: /node_modules[\\/](react|react-dom|scheduler)/,
+                priority: 30,
+              },
+              {
+                name: 'vendor-firebase',
+                test: /node_modules[\\/](firebase|@firebase)/,
+                priority: 25,
+                maxSize: 450000,
+              },
+              {
+                name: 'vendor-charts',
+                test: /node_modules[\\/](recharts|d3-|victory-vendor)/,
+                priority: 20,
+              },
+              {
+                name: 'vendor-html2canvas',
+                test: /node_modules[\\/]html2canvas/,
+                priority: 18,
+              },
+              {
+                name: 'vendor-canvg',
+                test: /node_modules[\\/](canvg|dompurify|rgbcolor|stackblur-canvas|svg-pathdata)/,
+                priority: 17,
+              },
+              {
+                name: 'vendor-pdf',
+                test: /node_modules[\\/](jspdf|jspdf-autotable|fflate|fast-png)/,
+                priority: 15,
+                maxSize: 450000,
+              },
+              {
+                name: 'vendor-xlsx',
+                test: /node_modules[\\/](xlsx|cfb)/,
+                priority: 15,
+              },
+              {
+                name: 'vendor-icons',
+                test: /node_modules[\\/]lucide-react/,
+                priority: 10,
+              },
+              {
+                name: 'vendor-common',
+                test: /node_modules/,
+                priority: 1,
+                maxSize: 450000,
+              },
+            ],
+          },
+        },
+      },
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

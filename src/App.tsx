@@ -1,18 +1,37 @@
 import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
 import { auth, googleAuthProvider } from './lib/firebase';
-import { AttendanceView } from './pages/AttendanceView';
-import { DashboardView } from './pages/DashboardView';
-import { ExtracurricularsView } from './pages/ExtracurricularsView';
-import { GradingView } from './pages/GradingView';
 import { LoginView } from './pages/LoginView';
-import { KokurikulerView } from './pages/KokurikulerView';
-import { ReportsView } from './pages/ReportsView';
-import { SettingsView } from './pages/SettingsView';
-import { StudentPortalView } from './pages/StudentPortalView';
-import { StudentsView } from './pages/StudentsView';
+
+const AttendanceView = lazy(() =>
+  import('./pages/AttendanceView').then((m) => ({ default: m.AttendanceView }))
+);
+const DashboardView = lazy(() =>
+  import('./pages/DashboardView').then((m) => ({ default: m.DashboardView }))
+);
+const ExtracurricularsView = lazy(() =>
+  import('./pages/ExtracurricularsView').then((m) => ({ default: m.ExtracurricularsView }))
+);
+const GradingView = lazy(() =>
+  import('./pages/GradingView').then((m) => ({ default: m.GradingView }))
+);
+const KokurikulerView = lazy(() =>
+  import('./pages/KokurikulerView').then((m) => ({ default: m.KokurikulerView }))
+);
+const ReportsView = lazy(() =>
+  import('./pages/ReportsView').then((m) => ({ default: m.ReportsView }))
+);
+const SettingsView = lazy(() =>
+  import('./pages/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
+const StudentPortalView = lazy(() =>
+  import('./pages/StudentPortalView').then((m) => ({ default: m.StudentPortalView }))
+);
+const StudentsView = lazy(() =>
+  import('./pages/StudentsView').then((m) => ({ default: m.StudentsView }))
+);
 import { getSchoolHeaderSummary } from './services/exportService';
 import {
   fetchAcademicPeriods,
@@ -595,7 +614,19 @@ function AppShell() {
           <div className="h-72 rounded-[12px] sneat-card animate-pulse" />
         </div>
       ) : (
-        <>
+        <Suspense
+          fallback={
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div className="h-24 rounded-[12px] sneat-card animate-pulse" />
+                <div className="h-24 rounded-[12px] sneat-card animate-pulse" />
+                <div className="h-24 rounded-[12px] sneat-card animate-pulse" />
+                <div className="h-24 rounded-[12px] sneat-card animate-pulse" />
+              </div>
+              <div className="h-64 rounded-[12px] sneat-card animate-pulse" />
+            </div>
+          }
+        >
           {activeTab === 'dashboard' && canAccessTab(effectiveUser.role, 'dashboard') && (
             <DashboardView
               user={effectiveUser}
@@ -854,7 +885,7 @@ function AppShell() {
               onNotify={notify}
             />
           )}
-        </>
+        </Suspense>
       )}
 
       {toast && (
