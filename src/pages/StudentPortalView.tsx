@@ -16,6 +16,7 @@ import {
   KokurikulerProject,
   KokurikulerScale,
   SchoolSetting,
+  SignatureStampSetting,
   Student,
   UserProfile,
 } from '../types/domain';
@@ -30,6 +31,7 @@ import { buildRoleKpiReport } from '../utils/roleKpi';
 interface StudentPortalViewProps {
   user: UserProfile;
   schoolSetting: SchoolSetting | null;
+  signatureStampSetting?: SignatureStampSetting | null;
   activePeriod: AcademicPeriod;
   linkedStudent: Student | null;
   enrollments: EnrollmentAssessment[];
@@ -57,6 +59,7 @@ function getKokurikulerBadgeTone(scale: KokurikulerScale): string {
 export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
   user,
   schoolSetting,
+  signatureStampSetting = null,
   activePeriod,
   linkedStudent,
   enrollments,
@@ -189,6 +192,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
               void generateStudentRaporPdf({
                 rows: filteredEnrollments,
                 schoolSetting,
+                signatureStampSetting,
                 period: activePeriod,
                 curriculumFormat: 'Kurikulum Merdeka',
                 supervisorName: curriculumManagerStaff?.displayName,
@@ -555,6 +559,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 assessments: filteredKokurikulerAssessments,
                 projects: kokurikulerProjects,
                 schoolSetting,
+                signatureStampSetting,
                 period: activePeriod,
                 filenamePrefix: 'rapor_kokurikuler_siswa',
               });

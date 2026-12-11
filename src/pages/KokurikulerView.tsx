@@ -31,6 +31,10 @@ import {
   ReportKopHeader,
 } from '../components/ReportKopHeader';
 import {
+  ReportSignatureSlot,
+  useProcessedSignatureAssets,
+} from '../components/ReportSignatureImageBlock';
+import {
   formatCatalogTargetEntry,
   KOKURIKULER_DIMENSION_CATALOG,
   KOKURIKULER_PHASES,
@@ -67,6 +71,7 @@ import {
   KokurikulerSubTab,
   SchoolClass,
   SchoolSetting,
+  SignatureStampSetting,
   Student,
   UserProfile,
 } from '../types/domain';
@@ -94,6 +99,7 @@ import {
 interface KokurikulerViewProps {
   user: UserProfile;
   schoolSetting: SchoolSetting | null;
+  signatureStampSetting?: SignatureStampSetting | null;
   periods: AcademicPeriod[];
   activePeriod: AcademicPeriod;
   classes: SchoolClass[];
@@ -133,6 +139,7 @@ function getScaleTone(scale: KokurikulerScale): string {
 export const KokurikulerView: React.FC<KokurikulerViewProps> = ({
   user,
   schoolSetting,
+  signatureStampSetting = null,
   periods,
   activePeriod,
   classes,
@@ -148,6 +155,7 @@ export const KokurikulerView: React.FC<KokurikulerViewProps> = ({
   isDark = false,
   onNotify,
 }) => {
+  const processedSignatureAssets = useProcessedSignatureAssets(signatureStampSetting);
   const isSupervisorOnly = isReadOnlySupervisor(user.role);
   const canManageAll = isSchoolCoordinator(user.role);
   const canCreateProject = canWriteKokurikuler(user);
@@ -901,6 +909,11 @@ export const KokurikulerView: React.FC<KokurikulerViewProps> = ({
       .map(([key, label]) => ({ key, label }))
       .sort((a, b) => a.label.localeCompare(b.label, 'id', { numeric: true, sensitivity: 'base' }));
   }, [reportPeriodAssessments, studentLookup]);
+
+  const selectedReportClassLabel = useMemo(
+    () => reportClassOptions.find((o) => o.key === reportClassFilter)?.label || '',
+    [reportClassOptions, reportClassFilter]
+  );
 
   const filteredReportRows = useMemo(() => {
     return reportPeriodAssessments.filter((row) => {
@@ -2150,6 +2163,7 @@ export const KokurikulerView: React.FC<KokurikulerViewProps> = ({
                           assessments: targetRows,
                           projects,
                           schoolSetting,
+                          signatureStampSetting,
                           period: currentPeriod,
                           signerName: user.displayName,
                           signerNip: user.nip,
@@ -2163,6 +2177,7 @@ export const KokurikulerView: React.FC<KokurikulerViewProps> = ({
                           assessments: filteredReportRows,
                           project: proj,
                           schoolSetting,
+                          signatureStampSetting,
                           period: currentPeriod,
                           signerName: user.displayName,
                           signerNip: user.nip,
@@ -2184,32 +2199,47 @@ export const KokurikulerView: React.FC<KokurikulerViewProps> = ({
                   </span>
                 </button>
 
-                {reportMode === 'rapor' && reportStudentsList.length > 1 && (
-                  <button
-                    type="button"
-                    disabled={exportingPdf}
-                    onClick={async () => {
-                      setExportingPdf(true);
-                      try {
-                        await generateKokurikulerRaporPdf({
-                          assessments: filteredReportRows,
-                          projects,
-                          schoolSetting,
-                          period: currentPeriod,
-                          signerName: user.displayName,
-                          signerNip: user.nip,
-                          filenamePrefix: 'rapor_kokurikuler_kolektif',
-                        });
-                      } finally {
-                        setExportingPdf(false);
-                      }
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#114C5A] dark:border-[#FFC801] text-[#114C5A] dark:text-[#FFC801] hover:bg-[#D9E8E2]/60 dark:hover:bg-[#FFC801]/10 disabled:opacity-50 text-xs font-semibold cursor-pointer"
-                  >
-                    <FileDown className="w-3.5 h-3.5" />
-                    <span>Unduh Semua Siswa ({reportStudentsList.length})</span>
-                  </button>
-                )}
+                {reportMode === 'rapor' &&
+                  (reportStudentsList.length > 1 ||
+                    (reportClassFilter !== 'Semua' && reportStudentsList.length > 0)) && (
+                    <button
+                      type="button"
+                      disabled={exportingPdf}
+                      onClick={async () => {
+                        setExportingPdf(true);
+                        try {
+                          await generateKokurikulerRaporPdf({
+                            assessments: filteredReportRows,
+                            projects,
+                            schoolSetting,
+                            signatureStampSetting,
+                            period: currentPeriod,
+                            signerName: user.displayName,
+                            signerNip: user.nip,
+                            classLabel: selectedReportClassLabel || undefined,
+                            filenamePrefix: selectedReportClassLabel
+                              ? 'rapor_kokurikuler'
+                              : 'rapor_kokurikuler_kolektif',
+                          });
+                          onNotify(
+                            selectedReportClassLabel
+                              ? `Berhasil mengunduh 1 file PDF berisi ${reportStudentsList.length} rapor kokurikuler Kelas ${selectedReportClassLabel}.`
+                              : `Berhasil mengunduh 1 file PDF berisi ${reportStudentsList.length} rapor kokurikuler siswa.`
+                          );
+                        } finally {
+                          setExportingPdf(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#114C5A] dark:border-[#FFC801] text-[#114C5A] dark:text-[#FFC801] hover:bg-[#D9E8E2]/60 dark:hover:bg-[#FFC801]/10 disabled:opacity-50 text-xs font-semibold cursor-pointer"
+                    >
+                      <FileDown className="w-3.5 h-3.5" />
+                      <span>
+                        {selectedReportClassLabel
+                          ? `Unduh Rapor Kelas ${selectedReportClassLabel} (${reportStudentsList.length} Siswa · 1 PDF)`
+                          : `Unduh Semua Siswa (${reportStudentsList.length} · 1 PDF)`}
+                      </span>
+                    </button>
+                  )}
 
                 <button
                   type="button"
@@ -2377,14 +2407,20 @@ export const KokurikulerView: React.FC<KokurikulerViewProps> = ({
                 <div>
                   <p>Mengetahui,</p>
                   <p>Principal</p>
-                  <div className="h-16" />
-                  <p className="font-bold underline">{schoolHeader.principalName}</p>
+                  <div className="relative h-[17mm] flex items-center justify-center overflow-visible">
+                    <ReportSignatureSlot
+                      slot="principal"
+                      setting={signatureStampSetting}
+                      processed={processedSignatureAssets}
+                    />
+                  </div>
+                  <p className="font-bold underline relative z-0">{schoolHeader.principalName}</p>
                   <p className="tabular-nums">{schoolHeader.principalNbm}</p>
                 </div>
                 <div>
                   <p>Dicetak {todayFormatted}</p>
                   <p>Fasilitator / Wali Kelas</p>
-                  <div className="h-16" />
+                  <div className="h-[17mm]" />
                   <p className="font-bold underline">
                     {user.displayName ||
                       schoolHeader.coordinatorName ||
@@ -2470,15 +2506,27 @@ export const KokurikulerView: React.FC<KokurikulerViewProps> = ({
                 <div>
                   <p>Mengetahui,</p>
                   <p>Principal</p>
-                  <div className="h-16" />
-                  <p className="font-bold underline">{schoolHeader.principalName}</p>
+                  <div className="relative h-[17mm] flex items-center justify-center overflow-visible">
+                    <ReportSignatureSlot
+                      slot="principal"
+                      setting={signatureStampSetting}
+                      processed={processedSignatureAssets}
+                    />
+                  </div>
+                  <p className="font-bold underline relative z-0">{schoolHeader.principalName}</p>
                   <p className="tabular-nums">{schoolHeader.principalNbm}</p>
                 </div>
                 <div>
                   <p>Supervisor,</p>
                   <p>National Curriculum Manager</p>
-                  <div className="h-16" />
-                  <p className="font-bold underline">
+                  <div className="relative h-[17mm] flex items-center justify-center overflow-visible">
+                    <ReportSignatureSlot
+                      slot="curriculumManager"
+                      setting={signatureStampSetting}
+                      processed={processedSignatureAssets}
+                    />
+                  </div>
+                  <p className="font-bold underline relative z-0">
                     {schoolHeader.curriculumManagerName ||
                       DEFAULT_SCHOOL_IDENTITY.defaultCurriculumManagerName}
                   </p>
@@ -2491,7 +2539,7 @@ export const KokurikulerView: React.FC<KokurikulerViewProps> = ({
                 <div>
                   <p>Dicetak {todayFormatted}</p>
                   <p>Koordinator / Fasilitator Kokurikuler</p>
-                  <div className="h-16" />
+                  <div className="h-[17mm]" />
                   <p className="font-bold underline">
                     {user.displayName ||
                       schoolHeader.coordinatorName ||

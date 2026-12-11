@@ -12,6 +12,7 @@ import {
   Layers,
   Printer,
   Search,
+  Stamp,
   TrendingUp,
   Users,
   X,
@@ -28,6 +29,10 @@ import {
   YAxis,
 } from 'recharts';
 import { RoleKpiReportSection } from '../components/RoleKpiReportSection';
+import {
+  ReportSignatureSlot,
+  useProcessedSignatureAssets,
+} from '../components/ReportSignatureImageBlock';
 import {
   extractReportCity,
   formatIndonesianDate,
@@ -48,9 +53,11 @@ import {
   Extracurricular,
   GradePredicate,
   KokurikulerSubTab,
+  ReportPaperSize,
   ReportsSubTab,
   SchoolClass,
   SchoolSetting,
+  SignatureStampSetting,
   Student,
   Subject,
   TeacherAssignment,
@@ -59,6 +66,7 @@ import {
 import { formatIndicatorScoresSummary, getPredicateLabel } from '../utils/grading';
 import { normalizeClassKey } from '../utils/kokurikuler';
 import {
+  canAccessTab,
   getAccessibleExtracurriculars,
   getNormalizedAssignedClass,
   isSchoolCoordinator,
@@ -67,6 +75,7 @@ import {
 interface ReportsViewProps {
   user: UserProfile;
   schoolSetting: SchoolSetting | null;
+  signatureStampSetting?: SignatureStampSetting | null;
   periods: AcademicPeriod[];
   activePeriod: AcademicPeriod;
   extracurriculars: Extracurricular[];
@@ -139,6 +148,7 @@ function getPredicateBadgeStyle(predicate: GradePredicate): string {
 export const ReportsView: React.FC<ReportsViewProps> = ({
   user,
   schoolSetting,
+  signatureStampSetting = null,
   periods,
   activePeriod,
   extracurriculars,
@@ -173,7 +183,25 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const [previewOpen, setPreviewOpen] = useState(false);
   const [printMode, setPrintMode] = useState<PrintLayoutMode>('rekap');
+  const [paperSize, setPaperSize] = useState<ReportPaperSize>(
+    signatureStampSetting?.paperSize || 'A4'
+  );
   const [detailStudentId, setDetailStudentId] = useState<string | null>(null);
+  const [exportingClassPdf, setExportingClassPdf] = useState(false);
+  const [classPdfModalOpen, setClassPdfModalOpen] = useState(false);
+  const [batchPdfClass, setBatchPdfClass] = useState('');
+  const [batchFinalOnly, setBatchFinalOnly] = useState(false);
+
+  useEffect(() => {
+    if (signatureStampSetting?.paperSize) {
+      setPaperSize(signatureStampSetting.paperSize);
+    }
+  }, [signatureStampSetting?.paperSize]);
+
+  const processedSignatureAssets = useProcessedSignatureAssets(signatureStampSetting);
+  const canOpenSignatureStudio = Boolean(
+    onNavigate && canAccessTab(user.role, 'signature_stamp')
+  );
 
   const schoolHeader = getSchoolHeaderSummary(schoolSetting);
   const todayFormatted = formatIndonesianWeekdayDate(new Date());
@@ -316,6 +344,56 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     const set = new Set(periodRows.map((r) => r.studentClass).filter(Boolean));
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
   }, [periodRows]);
+
+  const effectiveSelectedClass =
+    assignedClassScope || (classFilter !== 'Semua' ? classFilter : '');
+
+  const classStatsMap = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        rows: EnrollmentAssessment[];
+        finalRows: EnrollmentAssessment[];
+        totalStudents: number;
+        finalStudents: number;
+      }
+    >();
+    const studentSets = new Map<string, { all: Set<string>; final: Set<string> }>();
+
+    for (const row of periodRows) {
+      if (!row.studentClass) continue;
+      let entry = map.get(row.studentClass);
+      let sets = studentSets.get(row.studentClass);
+      if (!entry || !sets) {
+        entry = { rows: [], finalRows: [], totalStudents: 0, finalStudents: 0 };
+        sets = { all: new Set<string>(), final: new Set<string>() };
+        map.set(row.studentClass, entry);
+        studentSets.set(row.studentClass, sets);
+      }
+      entry.rows.push(row);
+      sets.all.add(row.studentId);
+      if (row.status === 'Final') {
+        entry.finalRows.push(row);
+        sets.final.add(row.studentId);
+      }
+    }
+
+    for (const [cls, entry] of map.entries()) {
+      const sets = studentSets.get(cls);
+      entry.totalStudents = sets?.all.size ?? 0;
+      entry.finalStudents = sets?.final.size ?? 0;
+    }
+    return map;
+  }, [periodRows]);
+
+  const selectedClassStats = effectiveSelectedClass
+    ? classStatsMap.get(effectiveSelectedClass) || null
+    : null;
+
+  const batchModalStats = useMemo(() => {
+    if (!batchPdfClass) return null;
+    return classStatsMap.get(batchPdfClass) || null;
+  }, [batchPdfClass, classStatsMap]);
 
   const classesForSelectedSubject = useMemo(() => {
     if (subjectFilter === 'Semua') return null;
@@ -583,6 +661,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       await generateStudentRaporPdf({
         rows: targetRows,
         schoolSetting,
+        signatureStampSetting,
+        paperSize,
         period: currentPeriod,
         curriculumFormat,
         signerName: user.displayName,
@@ -590,13 +670,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         supervisorName: resolvedSupervisorName,
         supervisorNip: resolvedSupervisorNip,
         students,
+        classLabel: effectiveSelectedClass || undefined,
         extracurriculars,
       });
-      onNotify('Dokumen Rapor Siswa (.pdf) berhasil dibuat dan diunduh.');
+      onNotify(
+        effectiveSelectedClass
+          ? `Rapor PDF Kelas ${effectiveSelectedClass} (${paperSize}) berhasil diunduh.`
+          : `Dokumen Rapor Siswa (${paperSize}.pdf) berhasil dibuat dan diunduh.`
+      );
     } else {
       await generateRekapPdf({
         rows: targetRows,
         schoolSetting,
+        signatureStampSetting,
+        paperSize,
         period: currentPeriod,
         curriculumFormat,
         signerName: user.displayName,
@@ -608,8 +695,58 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         supervisorNip: resolvedSupervisorNip,
         extracurriculars,
       });
-      onNotify('Dokumen Rekap Nilai (.pdf) berhasil dibuat dan diunduh.');
+      onNotify(`Dokumen Rekap Nilai (${paperSize}.pdf) berhasil dibuat dan diunduh.`);
     }
+  };
+
+  const handleDownloadClassRaporPdf = async (targetClass: string, finalOnly = false) => {
+    const stats = classStatsMap.get(targetClass);
+    const targetRows = stats ? (finalOnly ? stats.finalRows : stats.rows) : [];
+    const studentCount = stats ? (finalOnly ? stats.finalStudents : stats.totalStudents) : 0;
+
+    if (targetRows.length === 0 || studentCount === 0) {
+      onNotify(
+        finalOnly
+          ? `Belum ada nilai berstatus Final untuk siswa Kelas ${targetClass}.`
+          : `Belum ada data rapor siswa untuk Kelas ${targetClass}.`
+      );
+      return;
+    }
+
+    setExportingClassPdf(true);
+    try {
+      await generateStudentRaporPdf({
+        rows: targetRows,
+        schoolSetting,
+        signatureStampSetting,
+        paperSize,
+        period: currentPeriod,
+        curriculumFormat,
+        signerName: user.displayName,
+        signerNip: user.nip,
+        supervisorName: resolvedSupervisorName,
+        supervisorNip: resolvedSupervisorNip,
+        students,
+        classLabel: targetClass,
+        extracurriculars,
+      });
+      setClassPdfModalOpen(false);
+      onNotify(
+        `Berhasil mengunduh 1 file PDF berisi ${studentCount} rapor siswa Kelas ${targetClass} (${paperSize}).`
+      );
+    } finally {
+      setExportingClassPdf(false);
+    }
+  };
+
+  const openClassBatchModal = () => {
+    const defaultClass =
+      effectiveSelectedClass && classStatsMap.has(effectiveSelectedClass)
+        ? effectiveSelectedClass
+        : classList[0] || '';
+    setBatchPdfClass(defaultClass);
+    setBatchFinalOnly(statusFilter === 'Terverifikasi');
+    setClassPdfModalOpen(true);
   };
 
   const handleDownloadSingleStudentPdf = async (studentId: string, studentName: string) => {
@@ -618,6 +755,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     await generateStudentRaporPdf({
       rows: studentRows,
       schoolSetting,
+      signatureStampSetting,
+      paperSize,
       period: currentPeriod,
       curriculumFormat,
       signerName: user.displayName,
@@ -627,7 +766,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       students,
       extracurriculars,
     });
-    onNotify(`Rapor PDF untuk ${studentName} berhasil diunduh.`);
+    onNotify(`Rapor PDF (${paperSize}) untuk ${studentName} berhasil diunduh.`);
   };
 
   const handleBrowserPrint = () => {
@@ -931,8 +1070,49 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#FF9932]/60 bg-[#FF9932]/20 hover:bg-[#FF9932]/30 dark:bg-[#FF9932]/20 dark:text-[#FF9932] disabled:opacity-50 text-xs font-semibold text-[#172B36] whitespace-nowrap cursor-pointer"
             >
               <FileDown className="w-3.5 h-3.5" />
-              <span>Unduh PDF</span>
+              <span>Unduh Rekap PDF</span>
             </button>
+            <button
+              type="button"
+              disabled={
+                exportingClassPdf ||
+                (effectiveSelectedClass
+                  ? (selectedClassStats?.totalStudents ?? 0) === 0
+                  : classList.length === 0)
+              }
+              onClick={() => {
+                if (effectiveSelectedClass) {
+                  void handleDownloadClassRaporPdf(effectiveSelectedClass, false);
+                } else {
+                  openClassBatchModal();
+                }
+              }}
+              title={
+                effectiveSelectedClass
+                  ? `Gabungkan seluruh rapor siswa Kelas ${effectiveSelectedClass} ke dalam 1 file PDF`
+                  : 'Pilih kelas untuk mengunduh semua rapor siswa dalam 1 file PDF'
+              }
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#114C5A] dark:border-[#FFC801] bg-white dark:bg-[#1F3845] hover:bg-[#D9E8E2]/70 dark:hover:bg-[#114C5A] disabled:opacity-50 text-xs font-semibold text-[#114C5A] dark:text-[#FFC801] whitespace-nowrap cursor-pointer"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              <span>
+                {exportingClassPdf
+                  ? 'Menyiapkan PDF...'
+                  : effectiveSelectedClass
+                  ? `Unduh Rapor Kelas ${effectiveSelectedClass} (${selectedClassStats?.totalStudents ?? 0} Siswa · 1 PDF)`
+                  : 'Unduh Rapor 1 Kelas (1 PDF)'}
+              </span>
+            </button>
+            {canOpenSignatureStudio && (
+              <button
+                type="button"
+                onClick={() => onNavigate?.('signature_stamp')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#114C5A]/45 dark:border-[#FFC801]/50 bg-[#D9E8E2]/55 dark:bg-[#114C5A]/50 hover:bg-[#D9E8E2] dark:hover:bg-[#114C5A] text-xs font-semibold text-[#114C5A] dark:text-[#FFC801] whitespace-nowrap cursor-pointer"
+              >
+                <Stamp className="w-3.5 h-3.5" />
+                <span>Atur TTD &amp; Cap</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={filtered.length === 0}
@@ -1787,21 +1967,35 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <div className="grid grid-cols-3 gap-6 text-center">
               <div>
                 <p>Mengetahui,</p>
-                <p className="mb-14">Principal</p>
-                <p className="underline underline-offset-2">{schoolHeader.principalName}</p>
+                <p>Principal</p>
+                <div className="relative h-[17mm] flex items-center justify-center overflow-visible">
+                  <ReportSignatureSlot
+                    slot="principal"
+                    setting={signatureStampSetting}
+                    processed={processedSignatureAssets}
+                  />
+                </div>
+                <p className="underline underline-offset-2 relative z-0">{schoolHeader.principalName}</p>
                 <p>{schoolHeader.principalNbm}</p>
               </div>
               <div>
                 <p>Supervisor,</p>
-                <p className="mb-14">National Curriculum Manager</p>
-                <p className="underline underline-offset-2">{resolvedSupervisorName}</p>
+                <p>National Curriculum Manager</p>
+                <div className="relative h-[17mm] flex items-center justify-center overflow-visible">
+                  <ReportSignatureSlot
+                    slot="curriculumManager"
+                    setting={signatureStampSetting}
+                    processed={processedSignatureAssets}
+                  />
+                </div>
+                <p className="underline underline-offset-2 relative z-0">{resolvedSupervisorName}</p>
                 {formatOptionalNbm(resolvedSupervisorNip) && (
                   <p>{formatOptionalNbm(resolvedSupervisorNip)}</p>
                 )}
               </div>
               <div>
                 <p>Dicetak {todayFormatted}</p>
-                <p className="mb-14">Extracurricular Division</p>
+                <p className="mb-[17mm]">Extracurricular Division</p>
                 <p className="underline underline-offset-2">{resolvedCoordinatorName}</p>
                 <p>{formatSignerNbm(resolvedCoordinatorNip)}</p>
               </div>
@@ -1810,13 +2004,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <div className="grid grid-cols-2 gap-8 text-center">
               <div>
                 <p>Mengetahui,</p>
-                <p className="mb-14">Principal</p>
-                <p className="underline underline-offset-2">{schoolHeader.principalName}</p>
+                <p>Principal</p>
+                <div className="relative h-[17mm] flex items-center justify-center overflow-visible">
+                  <ReportSignatureSlot
+                    slot="principal"
+                    setting={signatureStampSetting}
+                    processed={processedSignatureAssets}
+                  />
+                </div>
+                <p className="underline underline-offset-2 relative z-0">{schoolHeader.principalName}</p>
                 <p>{schoolHeader.principalNbm}</p>
               </div>
               <div>
                 <p>Dicetak {todayFormatted}</p>
-                <p className="mb-14">Koordinator / Pembina Ekstrakurikuler</p>
+                <p className="mb-[17mm]">Koordinator / Pembina Ekstrakurikuler</p>
                 <p className="underline underline-offset-2">
                   {user.displayName || DEFAULT_SCHOOL_IDENTITY.defaultCoordinatorName}
                 </p>
@@ -1830,6 +2031,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* Interactive Print Preview & PDF Export Modal */}
       {previewOpen && (
         <div className="print-modal-root fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#0F1F28]/70 backdrop-blur-[1px]">
+          <style media="print">{`@page { size: ${
+            paperSize === 'F4'
+              ? printMode === 'rekap'
+                ? '330mm 215mm'
+                : '215mm 330mm'
+              : printMode === 'rekap'
+              ? 'A4 landscape'
+              : 'A4 portrait'
+          }; margin: 12mm; }`}</style>
           <div className="print-sheet sneat-card w-full max-w-6xl rounded-[12px] overflow-hidden max-h-[92vh] flex flex-col bg-white dark:bg-[#172B36]">
             {/* Modal Control Bar */}
             <div className="no-print px-4 py-3 border-b border-[#C2D5CE] dark:border-[#284756] flex flex-wrap items-center justify-between gap-2.5">
@@ -1861,17 +2071,74 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     Rapor per Siswa ({groupedStudentsForPreview.length})
                   </button>
                 </div>
+
+                {/* Paper Size A4 / F4 Toggle */}
+                <div
+                  role="group"
+                  aria-label="Pilih ukuran kertas PDF dan cetak"
+                  className="inline-flex rounded-lg bg-[#D9E8E2]/70 dark:bg-[#0F1F28] border border-[#C2D5CE] dark:border-[#284756] p-1 gap-1"
+                >
+                  {(['A4', 'F4'] as const).map((sz) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => setPaperSize(sz)}
+                      title={sz === 'F4' ? 'F4 / Folio (215 × 330 mm)' : 'A4 (210 × 297 mm)'}
+                      className={`px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                        paperSize === sz
+                          ? 'bg-white dark:bg-[#114C5A] text-[#114C5A] dark:text-[#FFC801] shadow-xs'
+                          : 'text-[#3C5D68] dark:text-[#96B5AF]'
+                      }`}
+                    >
+                      {sz}
+                    </button>
+                  ))}
+                </div>
+
+                {!assignedClassScope && classList.length > 0 && (
+                  <select
+                    aria-label="Filter kelas pada pratinjau cetak"
+                    value={classFilter}
+                    onChange={(e) => setClassFilter(e.target.value)}
+                    className="px-2.5 py-1 text-xs font-semibold rounded-lg sneat-input"
+                  >
+                    <option value="Semua">Semua Kelas</option>
+                    {classList.map((cls) => (
+                      <option key={cls} value={cls}>
+                        Kelas {cls} ({classStatsMap.get(cls)?.totalStudents ?? 0} siswa)
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {canOpenSignatureStudio && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPreviewOpen(false);
+                      onNavigate?.('signature_stamp');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#114C5A]/45 dark:border-[#FFC801]/50 bg-[#D9E8E2]/55 dark:bg-[#114C5A]/50 hover:bg-[#D9E8E2] dark:hover:bg-[#114C5A] text-xs font-semibold text-[#114C5A] dark:text-[#FFC801] whitespace-nowrap cursor-pointer"
+                  >
+                    <Stamp className="w-3.5 h-3.5" />
+                    <span>Atur TTD &amp; Cap</span>
+                  </button>
+                )}
                 <button
                   type="button"
+                  disabled={groupedStudentsForPreview.length === 0}
                   onClick={() => handleDownloadPdf(printMode)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#114C5A] hover:bg-[#0D3C47] dark:bg-[#FFC801] dark:hover:bg-[#E5B400] text-[#F1F6F4] dark:text-[#172B36] text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#114C5A] hover:bg-[#0D3C47] dark:bg-[#FFC801] dark:hover:bg-[#E5B400] disabled:opacity-50 text-[#F1F6F4] dark:text-[#172B36] text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer"
                 >
                   <FileDown className="w-3.5 h-3.5" />
                   <span>
-                    {printMode === 'individual' ? 'Unduh PDF Rapor Siswa' : 'Unduh PDF Rekap'}
+                    {printMode === 'individual'
+                      ? effectiveSelectedClass
+                        ? `Unduh Rapor Kelas ${effectiveSelectedClass} (${groupedStudentsForPreview.length} Siswa · ${paperSize})`
+                        : `Unduh Semua Rapor (${groupedStudentsForPreview.length} Siswa · ${paperSize})`
+                      : `Unduh PDF Rekap (${paperSize})`}
                   </span>
                 </button>
                 <button
@@ -1999,21 +2266,39 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-8 text-[13px] text-[#0F172A] text-center break-inside-avoid">
                       <div>
                         <p>Mengetahui,</p>
-                        <p className="mb-14">Principal</p>
-                        <p className="underline underline-offset-2">{schoolHeader.principalName}</p>
+                        <p>Principal</p>
+                        <div className="relative h-[17mm] flex items-center justify-center overflow-visible">
+                          <ReportSignatureSlot
+                            slot="principal"
+                            setting={signatureStampSetting}
+                            processed={processedSignatureAssets}
+                          />
+                        </div>
+                        <p className="underline underline-offset-2 relative z-0">
+                          {schoolHeader.principalName}
+                        </p>
                         <p>{schoolHeader.principalNbm}</p>
                       </div>
                       <div>
                         <p>Supervisor,</p>
-                        <p className="mb-14">National Curriculum Manager</p>
-                        <p className="underline underline-offset-2">{resolvedSupervisorName}</p>
+                        <p>National Curriculum Manager</p>
+                        <div className="relative h-[17mm] flex items-center justify-center overflow-visible">
+                          <ReportSignatureSlot
+                            slot="curriculumManager"
+                            setting={signatureStampSetting}
+                            processed={processedSignatureAssets}
+                          />
+                        </div>
+                        <p className="underline underline-offset-2 relative z-0">
+                          {resolvedSupervisorName}
+                        </p>
                         {formatOptionalNbm(resolvedSupervisorNip) && (
                           <p>{formatOptionalNbm(resolvedSupervisorNip)}</p>
                         )}
                       </div>
                       <div>
                         <p>Dicetak {todayFormatted}</p>
-                        <p className="mb-14">Extracurricular Division</p>
+                        <p className="mb-[17mm]">Extracurricular Division</p>
                         <p className="underline underline-offset-2">{resolvedCoordinatorName}</p>
                         <p>{formatSignerNbm(resolvedCoordinatorNip)}</p>
                       </div>
@@ -2022,13 +2307,22 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     <div className="grid grid-cols-2 gap-8 pt-8 text-[13px] text-[#0F172A] text-center break-inside-avoid">
                       <div>
                         <p>Mengetahui,</p>
-                        <p className="mb-14">Principal</p>
-                        <p className="underline underline-offset-2">{schoolHeader.principalName}</p>
+                        <p>Principal</p>
+                        <div className="relative h-[17mm] flex items-center justify-center overflow-visible">
+                          <ReportSignatureSlot
+                            slot="principal"
+                            setting={signatureStampSetting}
+                            processed={processedSignatureAssets}
+                          />
+                        </div>
+                        <p className="underline underline-offset-2 relative z-0">
+                          {schoolHeader.principalName}
+                        </p>
                         <p>{schoolHeader.principalNbm}</p>
                       </div>
                       <div>
                         <p>Dicetak {todayFormatted}</p>
-                        <p className="mb-14">Koordinator / Pembina Ekstrakurikuler</p>
+                        <p className="mb-[17mm]">Koordinator / Pembina Ekstrakurikuler</p>
                         <p className="underline underline-offset-2">
                           {user.displayName || DEFAULT_SCHOOL_IDENTITY.defaultCoordinatorName}
                         </p>
@@ -2042,7 +2336,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   {groupedStudentsForPreview.map((st, pageIndex) => (
                     <div
                       key={st.studentId}
-                      className={`bg-white text-black px-8 sm:px-11 py-8 sm:py-10 border-[1.5px] border-black shadow-sm font-serif print:shadow-none print:max-w-none print:px-9 print:py-8 ${
+                      className={`bg-white text-black px-7 sm:px-10 py-8 sm:py-10 rounded-lg border border-[#D4DBE5] shadow-sm font-serif print:border-none print:shadow-none print:max-w-none print:p-0 ${
                         pageIndex > 0 ? 'print:break-before-page' : ''
                       }`}
                     >
@@ -2081,7 +2375,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       </div>
 
                       {/* 2-Column Student Identity Row */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 text-[12.5px] text-black mb-3.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-x-8 gap-y-1 text-[12.5px] text-black mb-3.5">
                         <div className="space-y-1">
                           <div className="flex">
                             <span className="w-44 shrink-0">Student ID Number</span>
@@ -2092,31 +2386,31 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                             <span>: {st.studentNisn || '-'}</span>
                           </div>
                         </div>
-                        <div className="space-y-1">
+                        <div className="space-y-1 sm:pr-4">
                           <div className="flex">
-                            <span className="w-32 shrink-0">Grade/ Semester</span>
+                            <span className="w-28 shrink-0">Grade/ Semester</span>
                             <span>
                               : {st.studentClass || '-'}/ {currentPeriod.semester}
                             </span>
                           </div>
                           <div className="flex">
-                            <span className="w-32 shrink-0">Academic year</span>
+                            <span className="w-28 shrink-0">Academic year</span>
                             <span>: {currentPeriod.year}</span>
                           </div>
                         </div>
                       </div>
 
                       {/* 3-Column Assessment Table */}
-                      <table className="w-full border-collapse border border-black text-[12.5px] text-black font-serif">
+                      <table className="w-full border-collapse border border-[#BFC8D4] text-[12.5px] text-black font-serif">
                         <thead>
-                          <tr className="bg-white text-black font-bold text-center">
-                            <th className="border border-black py-2 px-2.5 text-center align-middle w-[25%] uppercase">
+                          <tr className="bg-[#DDE3EA] text-black font-bold text-center">
+                            <th className="border border-[#BFC8D4] py-2 px-2.5 text-center align-middle w-[27%] uppercase">
                               EKSTRAKURIKULER
                             </th>
-                            <th className="border border-black py-2 px-2.5 text-center align-middle w-[20%] uppercase">
+                            <th className="border border-[#BFC8D4] py-2 px-2.5 text-center align-middle w-[17%] uppercase">
                               PREDIKAT
                             </th>
-                            <th className="border border-black py-2 px-2.5 text-center align-middle w-[55%] uppercase">
+                            <th className="border border-[#BFC8D4] py-2 px-2.5 text-center align-middle w-[56%] uppercase">
                               KETERANGAN
                             </th>
                           </tr>
@@ -2129,13 +2423,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                 : getPredicateLabel(item.predicate);
                             return (
                               <tr key={`${item.ekskulId}_${item.id}`} className="bg-white align-top">
-                                <td className="border border-black p-2.5 pb-12 text-left align-top">
+                                <td className="border border-[#BFC8D4] p-2.5 pb-12 text-left align-top">
                                   {item.ekskulName}
                                 </td>
-                                <td className="border border-black p-2.5 pb-12 text-left align-top whitespace-nowrap">
+                                <td className="border border-[#BFC8D4] p-2.5 pb-12 text-left align-top whitespace-nowrap">
                                   {predicateText}
                                 </td>
-                                <td className="border border-black p-2.5 pb-12 text-left align-top leading-snug">
+                                <td className="border border-[#BFC8D4] p-2.5 pb-12 text-left align-top leading-snug">
                                   {item.description || '-'}
                                 </td>
                               </tr>
@@ -2150,8 +2444,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           <p className="invisible" aria-hidden="true">
                             {reportCity}, {reportDateFormatted}
                           </p>
-                          <p className="mb-16">Principal</p>
-                          <p className="font-bold underline underline-offset-2">
+                          <p>Principal</p>
+                          <div className="relative h-[17mm] flex items-center justify-center overflow-visible">
+                            <ReportSignatureSlot
+                              slot="principal"
+                              setting={signatureStampSetting}
+                              processed={processedSignatureAssets}
+                            />
+                          </div>
+                          <p className="font-bold underline underline-offset-2 relative z-0">
                             {schoolHeader.principalName}
                           </p>
                           <p>{schoolHeader.principalNbm}</p>
@@ -2160,8 +2461,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           <p>
                             {reportCity}, {reportDateFormatted}
                           </p>
-                          <p className="mb-16">National Curriculum Manager</p>
-                          <p className="font-bold underline underline-offset-2">
+                          <p>National Curriculum Manager</p>
+                          <div className="relative h-[17mm] flex items-center justify-center overflow-visible">
+                            <ReportSignatureSlot
+                              slot="curriculumManager"
+                              setting={signatureStampSetting}
+                              processed={processedSignatureAssets}
+                            />
+                          </div>
+                          <p className="font-bold underline underline-offset-2 relative z-0">
                             {studentReportManagerName}
                           </p>
                           {studentReportManagerNbm && <p>{studentReportManagerNbm}</p>}
@@ -2171,6 +2479,153 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   ))}
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Unduh Semua Rapor Siswa per Kelas dalam 1 File PDF */}
+      {classPdfModalOpen && (
+        <div
+          className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F1F28]/70 backdrop-blur-[1px]"
+          onClick={() => !exportingClassPdf && setClassPdfModalOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Unduh semua rapor siswa kelas terpilih dalam 1 file PDF"
+            className="sneat-card w-full max-w-md rounded-[14px] overflow-hidden bg-white dark:bg-[#172B36] border border-[#C2D5CE] dark:border-[#284756] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-[#C2D5CE] dark:border-[#284756] flex items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display font-bold text-base text-[#172B36] dark:text-[#F1F6F4]">
+                  Unduh Rapor 1 Kelas (1 File PDF)
+                </h2>
+                <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF] mt-0.5">
+                  Gabungkan seluruh rapor siswa pada kelas terpilih ke dalam satu berkas PDF.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={exportingClassPdf}
+                onClick={() => setClassPdfModalOpen(false)}
+                aria-label="Tutup dialog"
+                className="p-1.5 rounded-lg text-[#3C5D68] dark:text-[#96B5AF] hover:bg-[#D9E8E2]/60 dark:hover:bg-[#1F3845] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] mb-1.5">
+                  Pilih Kelas
+                </label>
+                <select
+                  value={batchPdfClass}
+                  onChange={(e) => setBatchPdfClass(e.target.value)}
+                  className="w-full px-3 py-2 text-sm rounded-lg sneat-input"
+                >
+                  {classList.map((cls) => {
+                    const st = classStatsMap.get(cls);
+                    return (
+                      <option key={cls} value={cls}>
+                        Kelas {cls} ({st?.totalStudents ?? 0} siswa)
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] mb-1.5">
+                  Ukuran Kertas PDF
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(['A4', 'F4'] as const).map((sz) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => setPaperSize(sz)}
+                      className={`px-3 py-2 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                        paperSize === sz
+                          ? 'bg-[#114C5A] text-white border-[#114C5A] dark:bg-[#FFC801] dark:text-[#172B36] dark:border-[#FFC801]'
+                          : 'bg-[#F1F6F4] dark:bg-[#1F3845] text-[#172B36] dark:text-[#D9E8E2] border-[#C2D5CE] dark:border-[#3A6173]'
+                      }`}
+                    >
+                      {sz === 'A4' ? 'A4 (210 × 297 mm)' : 'F4 / Folio (215 × 330 mm)'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label className="flex items-start gap-2.5 text-xs text-[#1D3542] dark:text-[#D9E8E2] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={batchFinalOnly}
+                  onChange={(e) => setBatchFinalOnly(e.target.checked)}
+                  className="mt-0.5 rounded border-[#9CB8AE] text-[#114C5A] focus:ring-[#114C5A]"
+                />
+                <span>
+                  Hanya sertakan nilai berstatus <strong>Final (Terverifikasi)</strong>
+                </span>
+              </label>
+
+              <div className="rounded-lg bg-[#F1F6F4] dark:bg-[#1F3845] border border-[#C2D5CE] dark:border-[#284756] p-3.5 space-y-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-[#3C5D68] dark:text-[#96B5AF]">Jumlah Rapor Siswa</span>
+                  <span className="font-bold text-[#114C5A] dark:text-[#FFC801] tabular-nums">
+                    {batchFinalOnly
+                      ? batchModalStats?.finalStudents ?? 0
+                      : batchModalStats?.totalStudents ?? 0}{' '}
+                    siswa ({paperSize})
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#3C5D68] dark:text-[#96B5AF]">Mode TTD &amp; Cap</span>
+                  <span className="font-semibold text-[#172B36] dark:text-[#F1F6F4]">
+                    {signatureStampSetting?.mode === 'digital' ? 'Digital (Otomatis)' : 'Manual'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#3C5D68] dark:text-[#96B5AF] pt-1 border-t border-[#C2D5CE]/80 dark:border-[#284756]">
+                  Setiap siswa dicetak pada halaman tersendiri berurutan sesuai abjad nama dalam 1 file PDF.
+                </p>
+              </div>
+            </div>
+
+            <div className="px-5 py-3.5 border-t border-[#C2D5CE] dark:border-[#284756] bg-[#F1F6F4] dark:bg-[#1F3845] flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={exportingClassPdf}
+                onClick={() => setClassPdfModalOpen(false)}
+                className="px-3.5 py-1.5 rounded-lg border border-[#9CB8AE] dark:border-[#3A6173] bg-white dark:bg-[#172B36] text-xs font-semibold text-[#1D3542] dark:text-[#D9E8E2] cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={
+                  exportingClassPdf ||
+                  !batchPdfClass ||
+                  (batchFinalOnly
+                    ? (batchModalStats?.finalStudents ?? 0) === 0
+                    : (batchModalStats?.totalStudents ?? 0) === 0)
+                }
+                onClick={() => void handleDownloadClassRaporPdf(batchPdfClass, batchFinalOnly)}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#114C5A] hover:bg-[#0D3C47] dark:bg-[#FFC801] dark:hover:bg-[#E5B400] disabled:opacity-50 text-[#F1F6F4] dark:text-[#172B36] text-xs font-semibold cursor-pointer"
+              >
+                <FileDown className="w-3.5 h-3.5" />
+                <span>
+                  {exportingClassPdf
+                    ? 'Membuat PDF...'
+                    : `Unduh 1 File PDF (${
+                        batchFinalOnly
+                          ? batchModalStats?.finalStudents ?? 0
+                          : batchModalStats?.totalStudents ?? 0
+                      } Siswa)`}
+                </span>
+              </button>
             </div>
           </div>
         </div>

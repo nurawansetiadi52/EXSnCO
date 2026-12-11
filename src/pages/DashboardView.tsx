@@ -93,12 +93,12 @@ function resolveKokurikulerReviewStatus(
 
 function getReviewStatusTone(status: 'Terverifikasi' | 'Menunggu Review' | 'Draft'): string {
   if (status === 'Terverifikasi') {
-    return 'bg-[#D9E8E2] text-[#114C5A] dark:bg-[#114C5A]/60 dark:text-[#D9E8E2] border border-[#9CB8AE]/60 dark:border-[#3A6173]';
+    return 'bg-[#28C76F]/15 text-[#1A8A4B] dark:bg-[#28C76F]/20 dark:text-[#4CE08D]';
   }
   if (status === 'Menunggu Review') {
-    return 'bg-[#FFC801]/25 text-[#172B36] dark:bg-[#FFC801] dark:text-[#172B36] border border-[#FFC801]/60';
+    return 'bg-[#FF9F43]/18 text-[#B85D00] dark:bg-[#FF9F43]/22 dark:text-[#FFB66B]';
   }
-  return 'bg-[#FF9932]/20 text-[#172B36] dark:bg-[#FF9932] dark:text-[#172B36] border border-[#FF9932]/55';
+  return 'bg-[#7367F0]/14 text-[#5E52D6] dark:bg-[#7367F0]/24 dark:text-[#A9A1F7]';
 }
 
 function buildDonutArcs(segments: DistributionSegment[], totalCount: number) {
@@ -256,11 +256,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
     const total = Math.max(1, periodEnrollments.length);
     const defs: Array<{ key: 'A' | 'B' | 'C' | 'D' | '-'; label: string; color: string }> = [
-      { key: 'A', label: 'Sangat Berkembang (A)', color: isDark ? '#FFC801' : '#114C5A' },
-      { key: 'B', label: 'Berkembang (B)', color: isDark ? '#4EA8B5' : '#2A7B88' },
-      { key: 'C', label: 'Cukup Berkembang (C)', color: '#FF9932' },
-      { key: 'D', label: 'Mulai Berkembang (D)', color: '#DC2626' },
-      { key: '-', label: 'Belum Dinilai', color: isDark ? '#587B85' : '#9CB8AE' },
+      { key: 'A', label: 'Sangat Berkembang (A)', color: '#7367F0' },
+      { key: 'B', label: 'Berkembang (B)', color: '#00BAD1' },
+      { key: 'C', label: 'Cukup Berkembang (C)', color: '#FF9F43' },
+      { key: 'D', label: 'Mulai Berkembang (D)', color: '#FF4C51' },
+      { key: '-', label: 'Belum Dinilai', color: isDark ? '#535A7D' : '#D8D6DE' },
     ];
     return defs.map((def) => ({
       ...def,
@@ -395,11 +395,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
     const total = Math.max(1, periodKokurikulerAssessments.length);
     const defs: Array<{ key: KokurikulerScale; label: string; color: string }> = [
-      { key: 'SB', label: 'Sangat Berkembang (SB)', color: isDark ? '#FFC801' : '#114C5A' },
-      { key: 'BSH', label: 'Berkembang Sesuai Harapan (BSH)', color: isDark ? '#4EA8B5' : '#2A7B88' },
-      { key: 'MB', label: 'Mulai Berkembang (MB)', color: '#FF9932' },
-      { key: 'BB', label: 'Belum Berkembang (BB)', color: '#DC2626' },
-      { key: '-', label: 'Belum Dinilai', color: isDark ? '#587B85' : '#9CB8AE' },
+      { key: 'SB', label: 'Sangat Berkembang (SB)', color: '#7367F0' },
+      { key: 'BSH', label: 'Berkembang Sesuai Harapan (BSH)', color: '#28C76F' },
+      { key: 'MB', label: 'Mulai Berkembang (MB)', color: '#FF9F43' },
+      { key: 'BB', label: 'Belum Berkembang (BB)', color: '#FF4C51' },
+      { key: '-', label: 'Belum Dinilai', color: isDark ? '#535A7D' : '#D8D6DE' },
     ];
     return defs.map((def) => ({
       ...def,
@@ -451,180 +451,224 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const schoolHeader = getSchoolHeaderSummary(schoolSetting);
 
-  // Theme-adaptive Recharts tokens
-  const chartGridColor = isDark ? '#284756' : '#C2D5CE';
-  const chartAxisColor = isDark ? '#96B5AF' : '#3C5D68';
-  const chartTooltipBg = isDark ? '#172B36' : '#FFFFFF';
-  const chartTooltipBorder = isDark ? '#3A6173' : '#9CB8AE';
-  const chartTooltipText = isDark ? '#F1F6F4' : '#172B36';
+  // Theme-adaptive Recharts tokens (Vuexy Light / Dark)
+  const chartGridColor = isDark ? '#434968' : '#E6E6EC';
+  const chartAxisColor = isDark ? '#9699B5' : '#6D6B77';
+  const chartTooltipBg = isDark ? '#2F3349' : '#FFFFFF';
+  const chartTooltipBorder = isDark ? '#535A7D' : '#D8D6DE';
+  const chartTooltipText = isDark ? '#E1DEF5' : '#2F2B3D';
 
   const showEkskulSection = managementFilter === 'all' || managementFilter === 'ekskul';
   const showKokurikulerSection = managementFilter === 'all' || managementFilter === 'kokurikuler';
 
   const totalPendingAll = ekskulPendingCount + kokurikulerPendingCount;
+  const totalVerifiedAll = ekskulFinalizedCount + kokurikulerFinalizedCount;
+  const totalProgramsActive = activeClubsCount + activeKokurikulerProjectsCount;
 
   return (
-    <div className="space-y-4">
-      {/* 1. Hero Welcome Banner + Dual Management Overview & Filter */}
-      <div className="sneat-card rounded-[12px] p-4 sm:p-5">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-          <div className="lg:col-span-8 space-y-3">
-            <div>
-              <p className="text-xs font-semibold text-[#114C5A] dark:text-[#FFC801]">
-                {schoolHeader.schoolName} · {activePeriod.name}
-              </p>
-              <h1 className="font-display font-bold text-xl text-[#172B36] dark:text-[#F1F6F4] mt-0.5 leading-tight">
-                Selamat datang, {user.displayName}
-              </h1>
-              <p className="text-sm text-[#3C5D68] dark:text-[#96B5AF] mt-1 max-w-2xl leading-snug">
-                Pantau progres penilaian dalam dua klasifikasi utama: Management Ekstrakurikuler
-                dan Management Kokurikuler pada semester aktif.
-              </p>
+    <div className="space-y-6">
+      {/* =================================================================== */}
+      {/* VUEXY TOP ROW: WELCOME & PROGRESS OVERVIEW (8-COL) + SUMMARY (4-COL) */}
+      {/* =================================================================== */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* Left Card: Welcome + Dual Progress + Quick Actions + Filter */}
+        <div className="lg:col-span-8 vuexy-card rounded-[12px] p-5 flex flex-col justify-between">
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-[#7367F0] dark:text-[#9E95F5]">
+                  {schoolHeader.schoolName} · {activePeriod.name}
+                </p>
+                <h1 className="font-display font-bold text-xl text-[#2F2B3D] dark:text-[#E1DEF5] mt-1 leading-tight">
+                  Selamat datang kembali, {user.displayName}
+                </h1>
+                <p className="text-sm text-[#6D6B77] dark:text-[#9699B5] mt-1 max-w-2xl leading-snug">
+                  Pantau progres penilaian Ekstrakurikuler dan Kokurikuler pada semester aktif
+                  secara real-time.
+                </p>
+              </div>
             </div>
 
-            {/* Dual Management Progress Summary */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 max-w-2xl">
-              <div className="rounded-[10px] sneat-surface-subtle px-3.5 py-2.5 space-y-1.5">
+            {/* Dual Management Progress Tracks (Flat soft tracks, single elevation) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="rounded-[10px] bg-[#F8F7FA] dark:bg-[#25293C] px-4 py-3 space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#172B36] dark:text-[#F1F6F4]">
+                  <span className="font-semibold text-[#2F2B3D] dark:text-[#E1DEF5]">
                     Management Ekstrakurikuler
                   </span>
-                  <span className="font-mono font-semibold text-[#114C5A] dark:text-[#FFC801] tabular-nums">
+                  <span className="font-semibold text-[#7367F0] dark:text-[#9E95F5] tabular-nums">
                     {ekskulFinalizedCount}/{periodEnrollments.length} ({ekskulProgressPct}%)
                   </span>
                 </div>
-                <div className="h-2 w-full rounded-full bg-white dark:bg-[#0F1F28] overflow-hidden">
+                <div className="h-2 w-full rounded-full bg-[#E6E6EC] dark:bg-[#373B53] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-[#114C5A] dark:bg-[#FFC801] transition-all duration-300"
+                    className="h-full rounded-full bg-[#7367F0] transition-all duration-300"
                     style={{ width: `${ekskulProgressPct}%` }}
                   />
                 </div>
               </div>
 
-              <div className="rounded-[10px] sneat-surface-subtle px-3.5 py-2.5 space-y-1.5">
+              <div className="rounded-[10px] bg-[#F8F7FA] dark:bg-[#25293C] px-4 py-3 space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#172B36] dark:text-[#F1F6F4]">
+                  <span className="font-semibold text-[#2F2B3D] dark:text-[#E1DEF5]">
                     Management Kokurikuler
                   </span>
-                  <span className="font-mono font-semibold text-[#9A4A00] dark:text-[#FF9932] tabular-nums">
+                  <span className="font-semibold text-[#B85D00] dark:text-[#FFB66B] tabular-nums">
                     {kokurikulerFinalizedCount}/{periodKokurikulerAssessments.length} (
                     {kokurikulerProgressPct}%)
                   </span>
                 </div>
-                <div className="h-2 w-full rounded-full bg-white dark:bg-[#0F1F28] overflow-hidden">
+                <div className="h-2 w-full rounded-full bg-[#E6E6EC] dark:bg-[#373B53] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-[#FF9932] transition-all duration-300"
+                    className="h-full rounded-full bg-[#FF9F43] transition-all duration-300"
                     style={{ width: `${kokurikulerProgressPct}%` }}
                   />
                 </div>
               </div>
             </div>
 
-            {/* Quick Action CTAs + Management Classification Switch */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5">
-              <div className="flex flex-wrap items-center gap-2">
-                {canWriteEkskulGrades && (
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('grading')}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#114C5A] hover:bg-[#0D3C47] text-[#F1F6F4] dark:bg-[#FFC801] dark:hover:bg-[#E5B400] dark:text-[#172B36] text-xs sm:text-sm font-semibold shadow-xs transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    <PlusCircle className="w-4 h-4" />
-                    <span>Input Nilai Ekskul</span>
-                  </button>
-                )}
-                {canWriteKokurikulerGrades && (
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('academic', 'grading')}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#FF9932] hover:bg-[#F0881F] text-[#172B36] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    <BookOpenCheck className="w-4 h-4" />
-                    <span>Input Nilai Kokurikuler</span>
-                  </button>
-                )}
+            {/* Quick Action CTAs */}
+            <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
+              {canWriteEkskulGrades && (
                 <button
                   type="button"
-                  onClick={() => onNavigate('reports')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#9CB8AE] dark:border-[#3A6173] bg-white dark:bg-[#1F3845] hover:bg-[#D9E8E2]/60 dark:hover:bg-[#254352] text-[#172B36] dark:text-[#F1F6F4] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                  onClick={() => onNavigate('grading')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#7367F0] hover:bg-[#685DD8] text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <span>Rekap Ekskul</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#114C5A] dark:text-[#FFC801]" />
+                  <PlusCircle className="w-4 h-4" />
+                  <span>Input Nilai Ekskul</span>
                 </button>
-              </div>
+              )}
+              {canWriteKokurikulerGrades && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('academic', 'grading')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#FF9F43]/18 hover:bg-[#FF9F43]/28 text-[#B85D00] dark:bg-[#FF9F43]/22 dark:hover:bg-[#FF9F43]/32 dark:text-[#FFB66B] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <BookOpenCheck className="w-4 h-4" />
+                  <span>Input Nilai Kokurikuler</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onNavigate('reports')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D8D6DE] dark:border-[#434968] bg-white dark:bg-[#373B53]/50 hover:bg-[#F3F2F7] dark:hover:bg-[#373B53] text-[#2F2B3D] dark:text-[#E1DEF5] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <span>Rekap Ekskul</span>
+                <ArrowRight className="w-3.5 h-3.5 text-[#7367F0] dark:text-[#9E95F5]" />
+              </button>
             </div>
           </div>
 
-          <div className="lg:col-span-4 flex flex-col lg:items-end gap-3">
-            <div className="w-full lg:max-w-[310px] rounded-[10px] sneat-surface-subtle p-4 flex items-center gap-3.5">
-              <SchoolLogo size="md" />
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-[#3C5D68] dark:text-[#96B5AF]">
-                  Status Semester Aktif
-                </p>
-                <p className="text-sm font-bold text-[#172B36] dark:text-[#F1F6F4] truncate tabular-nums">
-                  {activePeriod.year} · {activePeriod.semester}
-                </p>
-                <p className="text-xs font-semibold text-[#114C5A] dark:text-[#FFC801] mt-1 tabular-nums">
-                  {totalPendingAll > 0
-                    ? `${totalPendingAll} Penilaian Menunggu Finalisasi`
-                    : 'Semua Penilaian Terverifikasi'}
-                </p>
-              </div>
+          {/* Classification Switch Bar */}
+          <div className="mt-5 pt-4 border-t border-[#E6E6EC] dark:border-[#434968] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#6D6B77] dark:text-[#9699B5]">
+              <Layers className="w-4 h-4 text-[#7367F0] dark:text-[#9E95F5]" />
+              <span>Klasifikasi Tampilan Dashboard</span>
             </div>
-
-            <div className="w-full lg:max-w-[310px] text-xs text-[#3C5D68] dark:text-[#96B5AF] flex items-center justify-between px-1">
-              <span>Peserta Terdaftar: {activeStudentsCount} siswa</span>
-              <span className="tabular-nums">
-                {myCoachedClubs.length > 0
-                  ? `${myCoachedClubs.length} ekskul binaan`
-                  : myUniqueClasses.length > 0
-                  ? `${myUniqueClasses.length} kelas diampu`
-                  : `${activeClubsCount + activeKokurikulerProjectsCount} program aktif`}
-              </span>
+            <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[#F3F2F7] dark:bg-[#25293C] self-start sm:self-auto">
+              {(
+                [
+                  { id: 'all', label: 'Semua Manajemen' },
+                  { id: 'ekskul', label: 'Management Ekstrakurikuler' },
+                  { id: 'kokurikuler', label: 'Management Kokurikuler' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setManagementFilter(opt.id)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    managementFilter === opt.id
+                      ? 'bg-[#7367F0] text-white shadow-xs'
+                      : 'text-[#6D6B77] dark:text-[#9699B5] hover:text-[#2F2B3D] dark:hover:text-[#E1DEF5]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
           </div>
         </div>
 
-        {/* Management Filter Bar */}
-        <div className="mt-5 pt-4 border-t border-[#C2D5CE] dark:border-[#284756] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#3C5D68] dark:text-[#96B5AF]">
-            <Layers className="w-4 h-4 text-[#114C5A] dark:text-[#FFC801]" />
-            <span>Klasifikasi Tampilan Dashboard</span>
-          </div>
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[#D9E8E2]/70 dark:bg-[#0F1F28] border border-[#C2D5CE] dark:border-[#284756] self-start sm:self-auto">
-            {(
-              [
-                { id: 'all', label: 'Semua Manajemen' },
-                { id: 'ekskul', label: 'Management Ekstrakurikuler' },
-                { id: 'kokurikuler', label: 'Management Kokurikuler' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setManagementFilter(opt.id)}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  managementFilter === opt.id
-                    ? 'bg-[#114C5A] text-[#F1F6F4] dark:bg-[#FFC801] dark:text-[#172B36] shadow-xs'
-                    : 'text-[#3C5D68] dark:text-[#96B5AF] hover:text-[#172B36] dark:hover:text-[#F1F6F4]'
+        {/* Right Card: Vuexy Semester Summary */}
+        <div className="lg:col-span-4 vuexy-card rounded-[12px] p-5 flex flex-col justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <SchoolLogo size="md" />
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-[#6D6B77] dark:text-[#9699B5]">
+                Status Semester Aktif
+              </p>
+              <p className="font-display text-base font-bold text-[#2F2B3D] dark:text-[#E1DEF5] truncate tabular-nums">
+                {activePeriod.year} · {activePeriod.semester}
+              </p>
+              <span
+                className={`inline-flex items-center mt-1 px-2 py-0.5 rounded-md text-[11px] font-semibold tabular-nums ${
+                  totalPendingAll > 0
+                    ? 'bg-[#FF9F43]/16 text-[#B85D00] dark:bg-[#FF9F43]/22 dark:text-[#FFB66B]'
+                    : 'bg-[#28C76F]/15 text-[#1A8A4B] dark:bg-[#28C76F]/20 dark:text-[#4CE08D]'
                 }`}
               >
-                {opt.label}
-              </button>
-            ))}
+                {totalPendingAll > 0
+                  ? `${totalPendingAll} Menunggu Finalisasi`
+                  : 'Semua Terverifikasi'}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-[10px] bg-[#F8F7FA] dark:bg-[#25293C] px-3 py-2.5">
+              <p className="text-[11px] font-medium text-[#6D6B77] dark:text-[#9699B5]">
+                Peserta Aktif
+              </p>
+              <p className="font-display text-lg font-bold text-[#2F2B3D] dark:text-[#E1DEF5] mt-0.5 tabular-nums">
+                {activeStudentsCount}
+              </p>
+            </div>
+            <div className="rounded-[10px] bg-[#F8F7FA] dark:bg-[#25293C] px-3 py-2.5">
+              <p className="text-[11px] font-medium text-[#6D6B77] dark:text-[#9699B5]">
+                {myCoachedClubs.length > 0
+                  ? 'Ekskul Binaan'
+                  : myUniqueClasses.length > 0
+                  ? 'Kelas Diampu'
+                  : 'Program Aktif'}
+              </p>
+              <p className="font-display text-lg font-bold text-[#7367F0] dark:text-[#9E95F5] mt-0.5 tabular-nums">
+                {myCoachedClubs.length > 0
+                  ? myCoachedClubs.length
+                  : myUniqueClasses.length > 0
+                  ? myUniqueClasses.length
+                  : totalProgramsActive}
+              </p>
+            </div>
+            <div className="rounded-[10px] bg-[#F8F7FA] dark:bg-[#25293C] px-3 py-2.5">
+              <p className="text-[11px] font-medium text-[#6D6B77] dark:text-[#9699B5]">
+                Terverifikasi
+              </p>
+              <p className="font-display text-lg font-bold text-[#1A8A4B] dark:text-[#4CE08D] mt-0.5 tabular-nums">
+                {totalVerifiedAll}
+              </p>
+            </div>
+            <div className="rounded-[10px] bg-[#F8F7FA] dark:bg-[#25293C] px-3 py-2.5">
+              <p className="text-[11px] font-medium text-[#6D6B77] dark:text-[#9699B5]">
+                Menunggu Review
+              </p>
+              <p className="font-display text-lg font-bold text-[#B85D00] dark:text-[#FFB66B] mt-0.5 tabular-nums">
+                {totalPendingAll}
+              </p>
+            </div>
           </div>
         </div>
       </div>
 
       {/* Admin First-Time Seed Banner */}
       {showSeedBanner && (
-        <div className="sneat-card rounded-[12px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+        <div className="vuexy-card rounded-[12px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
           <div>
-            <h2 className="font-display font-semibold text-base text-[#172B36] dark:text-[#F1F6F4]">
+            <h2 className="font-display font-semibold text-base text-[#2F2B3D] dark:text-[#E1DEF5]">
               Inisialisasi Data Awal Sekolah
             </h2>
-            <p className="text-sm text-[#3C5D68] dark:text-[#96B5AF] mt-0.5">
+            <p className="text-sm text-[#6D6B77] dark:text-[#9699B5] mt-0.5">
               Basis data masih kosong. Muat contoh data sekolah lengkap untuk langsung mencoba
               penilaian Ekstrakurikuler dan Kokurikuler.
             </p>
@@ -633,7 +677,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             type="button"
             onClick={handleSeed}
             disabled={seeding}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#114C5A] hover:bg-[#0D3C47] text-[#F1F6F4] dark:bg-[#FFC801] dark:hover:bg-[#E5B400] dark:text-[#172B36] disabled:opacity-60 text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#7367F0] hover:bg-[#685DD8] text-white disabled:opacity-60 text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
             <Database className="w-4 h-4" />
             <span>{seeding ? 'Memuat Data...' : 'Muat Data Contoh Sekolah'}</span>
@@ -647,20 +691,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {showEkskulSection && (
         <section aria-labelledby="section-ekskul-heading" className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-0.5">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-[10px] bg-[#D9E8E2] dark:bg-[#114C5A] text-[#114C5A] dark:text-[#FFC801] flex items-center justify-center shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-[10px] bg-[#7367F0]/12 dark:bg-[#7367F0]/22 text-[#7367F0] dark:text-[#9E95F5] flex items-center justify-center shrink-0">
                 <Award className="w-4 h-4" />
               </div>
               <div>
                 <h2
                   id="section-ekskul-heading"
-                  className="font-display font-semibold text-base text-[#172B36] dark:text-[#F1F6F4] leading-tight"
+                  className="font-display font-semibold text-base text-[#2F2B3D] dark:text-[#E1DEF5] leading-tight"
                 >
                   Management Ekstrakurikuler
                 </h2>
-                <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF]">
-                  Unit kegiatan pilihan, keaktifan presensi, dan capaian predikat ekstrakurikuler
-                  ({activeClubsCount} unit aktif · {periodEnrollments.length} keanggotaan).
+                <p className="text-xs text-[#6D6B77] dark:text-[#9699B5]">
+                  Unit kegiatan pilihan, keaktifan presensi, dan capaian predikat ({activeClubsCount}{' '}
+                  unit aktif · {periodEnrollments.length} keanggotaan).
                 </p>
               </div>
             </div>
@@ -669,7 +713,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('extracurriculars')}
-                className="px-2.5 py-1 rounded-lg border border-[#9CB8AE] dark:border-[#3A6173] bg-white dark:bg-[#1F3845] hover:bg-[#D9E8E2]/60 dark:hover:bg-[#254352] text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] transition-colors cursor-pointer whitespace-nowrap"
+                className="px-3 py-1.5 rounded-lg border border-[#D8D6DE] dark:border-[#434968] bg-white dark:bg-[#2F3349] hover:bg-[#F3F2F7] dark:hover:bg-[#373B53] text-xs font-semibold text-[#2F2B3D] dark:text-[#E1DEF5] transition-colors cursor-pointer whitespace-nowrap"
               >
                 Daftar Ekskul
               </button>
@@ -677,7 +721,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('grading')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#D9E8E2] hover:bg-[#C6DDD4] dark:bg-[#1F3845] dark:hover:bg-[#254352] text-xs font-semibold text-[#114C5A] dark:text-[#FFC801] transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#7367F0]/12 hover:bg-[#7367F0]/20 dark:bg-[#7367F0]/22 dark:hover:bg-[#7367F0]/32 text-xs font-semibold text-[#7367F0] dark:text-[#9E95F5] transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <span>Input Nilai Ekskul</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -686,7 +730,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('reports')}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#114C5A] hover:bg-[#0D3C47] text-xs font-semibold text-[#F1F6F4] dark:bg-[#FFC801] dark:hover:bg-[#E5B400] dark:text-[#172B36] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#7367F0] hover:bg-[#685DD8] text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span>Rekap & Rapor</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -695,20 +739,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           {ekskulPendingCount > 0 && canWriteEkskulGrades && (
-            <div className="sneat-card rounded-[12px] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-[#FFC801]/70 dark:border-[#FFC801]/45">
+            <div className="vuexy-card rounded-[12px] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-[#FF9F43]/45 dark:border-[#FF9F43]/40">
               <div className="flex items-start sm:items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-[#FFC801]/25 text-[#172B36] dark:bg-[#FFC801] dark:text-[#172B36] flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-[#FF9F43]/16 text-[#B85D00] dark:bg-[#FF9F43]/22 dark:text-[#FFB66B] flex items-center justify-center shrink-0">
                   <AlertCircle className="w-4 h-4" />
                 </div>
-                <p className="text-xs sm:text-sm font-medium text-[#172B36] dark:text-[#D9E8E2]">
-                  <span className="font-semibold">{ekskulPendingCount} penilaian ekstrakurikuler</span>{' '}
+                <p className="text-xs sm:text-sm font-medium text-[#2F2B3D] dark:text-[#CFCBE4]">
+                  <span className="font-semibold tabular-nums">
+                    {ekskulPendingCount} penilaian ekstrakurikuler
+                  </span>{' '}
                   masih berstatus draf atau menunggu review pembina.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('grading')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#D9E8E2] hover:bg-[#C6DDD4] dark:bg-[#1F3845] dark:hover:bg-[#254352] text-[#114C5A] dark:text-[#FFC801] text-xs font-semibold whitespace-nowrap self-start sm:self-center cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FF9F43]/18 hover:bg-[#FF9F43]/28 text-[#B85D00] dark:bg-[#FF9F43]/22 dark:text-[#FFB66B] text-xs font-semibold whitespace-nowrap self-start sm:self-center cursor-pointer"
               >
                 <span>Selesaikan Sekarang</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -716,97 +762,97 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           )}
 
-          {/* Ekskul 4 KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-            <div className="sneat-card rounded-[12px] p-3.5 flex items-start justify-between gap-3">
+          {/* Ekskul 4 Vuexy KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div className="vuexy-card rounded-[12px] p-4 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#3C5D68] dark:text-[#96B5AF]">
+                <p className="text-xs font-medium text-[#6D6B77] dark:text-[#9699B5]">
                   Total Ekskul Aktif
                 </p>
-                <p className="font-display font-bold text-xl text-[#172B36] dark:text-[#F1F6F4] mt-1 tabular-nums">
+                <p className="font-display font-bold text-2xl text-[#2F2B3D] dark:text-[#E1DEF5] mt-1 tabular-nums">
                   {activeClubsCount}
                 </p>
-                <p className="text-xs font-medium text-[#114C5A] dark:text-[#FFC801] mt-1 tabular-nums">
+                <p className="text-xs font-medium text-[#7367F0] dark:text-[#9E95F5] mt-1.5 tabular-nums">
                   {extracurriculars.length} unit terdaftar
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-[10px] bg-[#D9E8E2] dark:bg-[#114C5A] text-[#114C5A] dark:text-[#FFC801] flex items-center justify-center shrink-0">
-                <Award className="w-4 h-4" />
+              <div className="w-10 h-10 rounded-[10px] bg-[#7367F0]/12 dark:bg-[#7367F0]/22 text-[#7367F0] dark:text-[#9E95F5] flex items-center justify-center shrink-0">
+                <Award className="w-5 h-5" />
               </div>
             </div>
 
-            <div className="sneat-card rounded-[12px] p-3.5 flex items-start justify-between gap-3">
+            <div className="vuexy-card rounded-[12px] p-4 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#3C5D68] dark:text-[#96B5AF]">
+                <p className="text-xs font-medium text-[#6D6B77] dark:text-[#9699B5]">
                   Peserta Ekskul
                 </p>
-                <p className="font-display font-bold text-xl text-[#172B36] dark:text-[#F1F6F4] mt-1 tabular-nums">
+                <p className="font-display font-bold text-2xl text-[#2F2B3D] dark:text-[#E1DEF5] mt-1 tabular-nums">
                   {ekskulUniqueStudentsCount}
                 </p>
-                <p className="text-xs font-medium text-[#114C5A] dark:text-[#D9E8E2] mt-1 tabular-nums">
+                <p className="text-xs font-medium text-[#00899B] dark:text-[#33D0E4] mt-1.5 tabular-nums">
                   {periodEnrollments.length} keanggotaan ekskul
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-[10px] bg-[#E5EFEA] dark:bg-[#1F3845] text-[#114C5A] dark:text-[#D9E8E2] flex items-center justify-center shrink-0">
-                <Users className="w-4 h-4" />
+              <div className="w-10 h-10 rounded-[10px] bg-[#00BAD1]/12 dark:bg-[#00BAD1]/20 text-[#00899B] dark:text-[#33D0E4] flex items-center justify-center shrink-0">
+                <Users className="w-5 h-5" />
               </div>
             </div>
 
-            <div className="sneat-card rounded-[12px] p-3.5 flex items-start justify-between gap-3">
+            <div className="vuexy-card rounded-[12px] p-4 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#3C5D68] dark:text-[#96B5AF]">
+                <p className="text-xs font-medium text-[#6D6B77] dark:text-[#9699B5]">
                   Progres Penilaian Ekskul
                 </p>
-                <p className="font-display font-bold text-xl text-[#172B36] dark:text-[#F1F6F4] mt-1 tabular-nums">
+                <p className="font-display font-bold text-2xl text-[#2F2B3D] dark:text-[#E1DEF5] mt-1 tabular-nums">
                   {ekskulProgressPct}%
                 </p>
-                <p className="text-xs font-medium text-[#114C5A] dark:text-[#FFC801] mt-1 tabular-nums">
+                <p className="text-xs font-medium text-[#1A8A4B] dark:text-[#4CE08D] mt-1.5 tabular-nums">
                   {ekskulFinalizedCount} dari {periodEnrollments.length} terverifikasi
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-[10px] bg-[#FFC801]/25 dark:bg-[#FFC801] text-[#172B36] flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-4 h-4" />
+              <div className="w-10 h-10 rounded-[10px] bg-[#28C76F]/14 dark:bg-[#28C76F]/20 text-[#1A8A4B] dark:text-[#4CE08D] flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-5 h-5" />
               </div>
             </div>
 
-            <div className="sneat-card rounded-[12px] p-3.5 flex items-start justify-between gap-3">
+            <div className="vuexy-card rounded-[12px] p-4 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#3C5D68] dark:text-[#96B5AF]">
+                <p className="text-xs font-medium text-[#6D6B77] dark:text-[#9699B5]">
                   Rapor Ekskul Siap Cetak
                 </p>
-                <p className="font-display font-bold text-xl text-[#172B36] dark:text-[#F1F6F4] mt-1 tabular-nums">
+                <p className="font-display font-bold text-2xl text-[#2F2B3D] dark:text-[#E1DEF5] mt-1 tabular-nums">
                   {ekskulFinalizedCount}
                 </p>
-                <p className="text-xs font-medium text-[#9A4A00] dark:text-[#FF9932] mt-1 tabular-nums">
+                <p className="text-xs font-medium text-[#B85D00] dark:text-[#FFB66B] mt-1.5 tabular-nums">
                   {ekskulPendingCount} menunggu review/draf
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-[10px] bg-[#FF9932]/25 dark:bg-[#FF9932] text-[#172B36] flex items-center justify-center shrink-0">
-                <FileCheck2 className="w-4 h-4" />
+              <div className="w-10 h-10 rounded-[10px] bg-[#FF9F43]/15 dark:bg-[#FF9F43]/22 text-[#B85D00] dark:text-[#FFB66B] flex items-center justify-center shrink-0">
+                <FileCheck2 className="w-5 h-5" />
               </div>
             </div>
           </div>
 
           {/* Ekskul Charts Row */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
-            <div className="lg:col-span-7 sneat-card rounded-[12px] p-4 min-w-0 flex flex-col justify-between">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <div className="lg:col-span-7 vuexy-card rounded-[12px] p-5 min-w-0 flex flex-col justify-between">
               <div>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-1">
                   <div className="flex items-center gap-2">
-                    <BarChart3 className="w-4 h-4 text-[#114C5A] dark:text-[#FFC801]" />
-                    <h3 className="font-display font-semibold text-base text-[#172B36] dark:text-[#F1F6F4]">
+                    <BarChart3 className="w-4 h-4 text-[#7367F0] dark:text-[#9E95F5]" />
+                    <h3 className="font-display font-semibold text-base text-[#2F2B3D] dark:text-[#E1DEF5]">
                       Keaktifan & Penyelesaian Nilai Ekskul
                     </h3>
                   </div>
 
-                  <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#D9E8E2]/70 dark:bg-[#0F1F28] border border-[#C2D5CE] dark:border-[#284756] self-start sm:self-auto">
+                  <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#F3F2F7] dark:bg-[#25293C] self-start sm:self-auto">
                     <button
                       type="button"
                       onClick={() => setEkskulChartMode('participation')}
                       className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                         ekskulChartMode === 'participation'
-                          ? 'bg-[#114C5A] text-[#F1F6F4] dark:bg-[#FFC801] dark:text-[#172B36] shadow-xs'
-                          : 'text-[#3C5D68] dark:text-[#96B5AF] hover:text-[#172B36] dark:hover:text-[#F1F6F4]'
+                          ? 'bg-[#7367F0] text-white shadow-xs'
+                          : 'text-[#6D6B77] dark:text-[#9699B5] hover:text-[#2F2B3D] dark:hover:text-[#E1DEF5]'
                       }`}
                     >
                       Peserta & Finalisasi
@@ -816,35 +862,35 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       onClick={() => setEkskulChartMode('average')}
                       className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                         ekskulChartMode === 'average'
-                          ? 'bg-[#114C5A] text-[#F1F6F4] dark:bg-[#FFC801] dark:text-[#172B36] shadow-xs'
-                          : 'text-[#3C5D68] dark:text-[#96B5AF] hover:text-[#172B36] dark:hover:text-[#F1F6F4]'
+                          ? 'bg-[#7367F0] text-white shadow-xs'
+                          : 'text-[#6D6B77] dark:text-[#9699B5] hover:text-[#2F2B3D] dark:hover:text-[#E1DEF5]'
                       }`}
                     >
                       Rata-Rata Nilai
                     </button>
                   </div>
                 </div>
-                <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF] mb-4">
+                <p className="text-xs text-[#6D6B77] dark:text-[#9699B5] mb-4">
                   {ekskulChartMode === 'participation'
                     ? 'Perbandingan jumlah peserta terdaftar dan nilai yang sudah terverifikasi tiap unit ekskul.'
                     : 'Capaian skor rata-rata peserta pada masing-masing unit ekstrakurikuler.'}
                 </p>
 
                 {clubBreakdown.length === 0 ? (
-                  <div className="h-[240px] flex flex-col items-center justify-center text-center">
-                    <p className="text-sm text-[#3C5D68] dark:text-[#96B5AF] mb-3">
+                  <div className="h-[245px] flex flex-col items-center justify-center text-center">
+                    <p className="text-sm text-[#6D6B77] dark:text-[#9699B5] mb-3">
                       Belum ada unit ekstrakurikuler untuk ditampilkan pada grafik.
                     </p>
                     <button
                       type="button"
                       onClick={() => onNavigate('extracurriculars')}
-                      className="px-4 py-2 rounded-lg bg-[#114C5A] hover:bg-[#0D3C47] text-[#F1F6F4] dark:bg-[#FFC801] dark:hover:bg-[#E5B400] dark:text-[#172B36] text-xs font-semibold cursor-pointer"
+                      className="px-4 py-2 rounded-lg bg-[#7367F0] hover:bg-[#685DD8] text-white text-xs font-semibold cursor-pointer"
                     >
                       Tambah Ekstrakurikuler
                     </button>
                   </div>
                 ) : (
-                  <div className="w-full h-[245px] min-w-0">
+                  <div className="w-full h-[250px] min-w-0">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
                         data={clubBreakdown}
@@ -871,8 +917,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <Tooltip
                           cursor={{
                             fill: isDark
-                              ? 'rgba(255, 200, 1, 0.12)'
-                              : 'rgba(17, 76, 90, 0.08)',
+                              ? 'rgba(115, 103, 240, 0.14)'
+                              : 'rgba(115, 103, 240, 0.08)',
                           }}
                           contentStyle={{
                             backgroundColor: chartTooltipBg,
@@ -880,7 +926,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             borderRadius: '10px',
                             fontSize: '12px',
                             color: chartTooltipText,
-                            boxShadow: '0 6px 16px rgba(23, 43, 54, 0.16)',
+                            boxShadow: '0 6px 18px rgba(47, 43, 61, 0.14)',
                           }}
                         />
                         <Legend
@@ -897,14 +943,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             <Bar
                               dataKey="memberCount"
                               name="Total Peserta"
-                              fill={isDark ? '#FFC801' : '#114C5A'}
+                              fill="#7367F0"
                               radius={[6, 6, 0, 0]}
                               maxBarSize={26}
                             />
                             <Bar
                               dataKey="finalized"
                               name="Terverifikasi"
-                              fill={isDark ? '#4EA8B5' : '#FF9932'}
+                              fill="#28C76F"
                               radius={[6, 6, 0, 0]}
                               maxBarSize={26}
                             />
@@ -913,7 +959,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <Bar
                             dataKey="avgScore"
                             name="Rata-Rata Nilai"
-                            fill={isDark ? '#FFC801' : '#114C5A'}
+                            fill="#7367F0"
                             radius={[6, 6, 0, 0]}
                             maxBarSize={32}
                           />
@@ -926,32 +972,32 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
 
             {/* Ekskul Predicate Donut */}
-            <div className="lg:col-span-5 sneat-card rounded-[12px] p-4 flex flex-col justify-between">
+            <div className="lg:col-span-5 vuexy-card rounded-[12px] p-5 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <div className="flex items-center gap-2">
-                    <PieChartIcon className="w-4 h-4 text-[#114C5A] dark:text-[#FFC801]" />
-                    <h3 className="font-display font-semibold text-base text-[#172B36] dark:text-[#F1F6F4]">
+                    <PieChartIcon className="w-4 h-4 text-[#7367F0] dark:text-[#9E95F5]" />
+                    <h3 className="font-display font-semibold text-base text-[#2F2B3D] dark:text-[#E1DEF5]">
                       Distribusi Predikat Ekskul
                     </h3>
                   </div>
-                  <span className="text-xs font-medium text-[#3C5D68] dark:text-[#96B5AF] tabular-nums">
+                  <span className="text-xs font-medium text-[#6D6B77] dark:text-[#9699B5] tabular-nums">
                     {periodEnrollments.length} peserta
                   </span>
                 </div>
-                <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF] mb-3.5">
+                <p className="text-xs text-[#6D6B77] dark:text-[#9699B5] mb-4">
                   Sebaran predikat nilai akhir ekstrakurikuler (A–D) semester aktif.
                 </p>
 
                 <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-4">
-                  <div className="relative w-[132px] h-[132px] shrink-0">
+                  <div className="relative w-[134px] h-[134px] shrink-0">
                     <svg viewBox="0 0 140 140" className="w-full h-full -rotate-90">
                       <circle
                         cx="70"
                         cy="70"
                         r="54"
                         fill="none"
-                        stroke={isDark ? '#1F3845' : '#D9E8E2'}
+                        stroke={isDark ? '#373B53' : '#EFEFF4'}
                         strokeWidth="16"
                       />
                       {ekskulDonutArcs.map((seg) => (
@@ -970,10 +1016,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       ))}
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                      <span className="font-display font-bold text-xl text-[#172B36] dark:text-[#F1F6F4] tabular-nums leading-none">
+                      <span className="font-display font-bold text-xl text-[#2F2B3D] dark:text-[#E1DEF5] tabular-nums leading-none">
                         {periodEnrollments.length}
                       </span>
-                      <span className="text-xs font-medium text-[#3C5D68] dark:text-[#96B5AF] mt-1">
+                      <span className="text-xs font-medium text-[#6D6B77] dark:text-[#9699B5] mt-1">
                         Penilaian
                       </span>
                     </div>
@@ -981,17 +1027,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
                   <div className="flex-1 w-full space-y-2.5">
                     {ekskulPredicateSegments.map((seg) => (
-                      <div key={seg.key} className="flex items-center justify-between text-xs">
-                        <span className="inline-flex items-center gap-2 font-medium text-[#1D3542] dark:text-[#D9E8E2]">
+                      <div key={seg.key} className="flex items-center justify-between text-xs gap-2">
+                        <span className="inline-flex items-center gap-2 font-medium text-[#444050] dark:text-[#CFCBE4] min-w-0">
                           <span
-                            className="w-2.5 h-2.5 rounded-sm shrink-0"
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
                             style={{ backgroundColor: seg.color }}
                           />
-                          <span>{seg.label}</span>
+                          <span className="truncate">{seg.label}</span>
                         </span>
-                        <span className="tabular-nums font-semibold text-[#172B36] dark:text-[#F1F6F4]">
+                        <span className="tabular-nums font-semibold text-[#2F2B3D] dark:text-[#E1DEF5] shrink-0">
                           {seg.count}{' '}
-                          <span className="font-normal text-[#3C5D68] dark:text-[#96B5AF]">
+                          <span className="font-normal text-[#6D6B77] dark:text-[#9699B5]">
                             ({seg.pct}%)
                           </span>
                         </span>
@@ -1001,14 +1047,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
               </div>
 
-              <div className="mt-4 pt-3.5 border-t border-[#C2D5CE] dark:border-[#284756] flex items-center justify-between gap-2">
-                <span className="text-xs text-[#3C5D68] dark:text-[#96B5AF]">
+              <div className="mt-4 pt-3.5 border-t border-[#E6E6EC] dark:border-[#434968] flex items-center justify-between gap-2">
+                <span className="text-xs text-[#6D6B77] dark:text-[#9699B5]">
                   Skala predikat: A, B, C, D
                 </span>
                 <button
                   type="button"
                   onClick={() => onNavigate(canWriteEkskulGrades ? 'grading' : 'reports')}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#114C5A] hover:text-[#0D3C47] dark:text-[#FFC801] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7367F0] hover:text-[#685DD8] dark:text-[#9E95F5] cursor-pointer"
                 >
                   <span>{canWriteEkskulGrades ? 'Input & Finalisasi Nilai' : 'Lihat Rapor'}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -1018,15 +1064,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           {/* Ekskul Recap Table */}
-          <div className="sneat-card rounded-[12px] overflow-hidden">
-            <div className="p-3.5 sm:p-4 border-b border-[#C2D5CE] dark:border-[#284756] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div className="vuexy-card rounded-[12px] overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-[#E6E6EC] dark:border-[#434968] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div>
-                <h3 className="font-display font-semibold text-base text-[#172B36] dark:text-[#F1F6F4]">
+                <h3 className="font-display font-semibold text-base text-[#2F2B3D] dark:text-[#E1DEF5]">
                   {ekskulTableMode === 'recent'
                     ? 'Rekap Penilaian Ekstrakurikuler Terbaru'
                     : 'Progres Penilaian per Unit Ekstrakurikuler'}
                 </h3>
-                <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF] mt-0.5">
+                <p className="text-xs text-[#6D6B77] dark:text-[#9699B5] mt-0.5">
                   {ekskulTableMode === 'recent'
                     ? 'Status penilaian siswa ekskul berdasarkan pembina, nilai akhir, predikat, dan verifikasi.'
                     : 'Rekap jumlah anggota, skor rata-rata, dan finalisasi tiap unit ekstrakurikuler.'}
@@ -1035,7 +1081,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
               <div className="flex flex-wrap items-center gap-2">
                 {ekskulTableMode === 'recent' && (
-                  <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#D9E8E2]/70 dark:bg-[#0F1F28] border border-[#C2D5CE] dark:border-[#284756]">
+                  <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#F3F2F7] dark:bg-[#25293C]">
                     {(['Semua', 'Terverifikasi', 'Menunggu Review', 'Draft'] as const).map(
                       (status) => (
                         <button
@@ -1044,8 +1090,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           onClick={() => setEkskulStatusFilter(status)}
                           className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                             ekskulStatusFilter === status
-                              ? 'bg-white dark:bg-[#172B36] text-[#114C5A] dark:text-[#FFC801] shadow-xs'
-                              : 'text-[#3C5D68] dark:text-[#96B5AF] hover:text-[#172B36] dark:hover:text-[#F1F6F4]'
+                              ? 'bg-white dark:bg-[#2F3349] text-[#7367F0] dark:text-[#9E95F5] shadow-xs'
+                              : 'text-[#6D6B77] dark:text-[#9699B5] hover:text-[#2F2B3D] dark:hover:text-[#E1DEF5]'
                           }`}
                         >
                           {status}
@@ -1055,14 +1101,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </div>
                 )}
 
-                <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#D9E8E2]/70 dark:bg-[#0F1F28] border border-[#C2D5CE] dark:border-[#284756]">
+                <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#F3F2F7] dark:bg-[#25293C]">
                   <button
                     type="button"
                     onClick={() => setEkskulTableMode('recent')}
                     className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       ekskulTableMode === 'recent'
-                        ? 'bg-[#114C5A] text-[#F1F6F4] dark:bg-[#FFC801] dark:text-[#172B36]'
-                        : 'text-[#3C5D68] dark:text-[#96B5AF] hover:text-[#172B36] dark:hover:text-[#F1F6F4]'
+                        ? 'bg-[#7367F0] text-white shadow-xs'
+                        : 'text-[#6D6B77] dark:text-[#9699B5] hover:text-[#2F2B3D] dark:hover:text-[#E1DEF5]'
                     }`}
                   >
                     Aktivitas Siswa
@@ -1072,8 +1118,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     onClick={() => setEkskulTableMode('clubs')}
                     className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       ekskulTableMode === 'clubs'
-                        ? 'bg-[#114C5A] text-[#F1F6F4] dark:bg-[#FFC801] dark:text-[#172B36]'
-                        : 'text-[#3C5D68] dark:text-[#96B5AF] hover:text-[#172B36] dark:hover:text-[#F1F6F4]'
+                        ? 'bg-[#7367F0] text-white shadow-xs'
+                        : 'text-[#6D6B77] dark:text-[#9699B5] hover:text-[#2F2B3D] dark:hover:text-[#E1DEF5]'
                     }`}
                   >
                     Per Ekskul
@@ -1085,7 +1131,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {ekskulTableMode === 'recent' ? (
               recentEkskulRows.length === 0 ? (
                 <div className="py-10 px-4 text-center">
-                  <p className="text-sm text-[#3C5D68] dark:text-[#96B5AF] mb-3">
+                  <p className="text-sm text-[#6D6B77] dark:text-[#9699B5] mb-3">
                     {periodEnrollments.length === 0
                       ? 'Belum ada data penilaian ekstrakurikuler pada semester aktif.'
                       : `Tidak ada data penilaian ekskul dengan status "${ekskulStatusFilter}".`}
@@ -1094,7 +1140,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onNavigate('grading')}
-                      className="px-4 py-2 rounded-lg bg-[#114C5A] hover:bg-[#0D3C47] text-[#F1F6F4] dark:bg-[#FFC801] dark:hover:bg-[#E5B400] dark:text-[#172B36] text-xs font-semibold cursor-pointer"
+                      className="px-4 py-2 rounded-lg bg-[#7367F0] hover:bg-[#685DD8] text-white text-xs font-semibold cursor-pointer"
                     >
                       Buka Input Nilai Ekskul
                     </button>
@@ -1104,46 +1150,46 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="sneat-table-head text-xs font-semibold uppercase tracking-wider">
-                        <th className="py-2 px-3">Nama Siswa</th>
-                        <th className="py-2 px-2.5">Kelas</th>
-                        <th className="py-2 px-2.5">Ekstrakurikuler</th>
-                        <th className="py-2 px-2.5">Pembina</th>
-                        <th className="py-2 px-2.5 text-right">Predikat / Nilai</th>
-                        <th className="py-2 px-3 text-right">Status</th>
+                      <tr className="bg-[#F8F7FA] dark:bg-[#25293C] border-b border-[#E6E6EC] dark:border-[#434968] text-[11px] font-semibold uppercase tracking-wider text-[#6D6B77] dark:text-[#9699B5]">
+                        <th className="py-2.5 px-4">Nama Siswa</th>
+                        <th className="py-2.5 px-3">Kelas</th>
+                        <th className="py-2.5 px-3">Ekstrakurikuler</th>
+                        <th className="py-2.5 px-3">Pembina</th>
+                        <th className="py-2.5 px-3 text-right">Predikat / Nilai</th>
+                        <th className="py-2.5 px-4 text-right">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#C2D5CE] dark:divide-[#284756] text-sm leading-snug">
+                    <tbody className="divide-y divide-[#E6E6EC] dark:divide-[#434968] text-sm leading-snug">
                       {recentEkskulRows.map((row) => {
                         const club = clubMap.get(row.ekskulId);
                         const reviewStatus = resolveEnrollmentReviewStatus(row);
                         return (
                           <tr
                             key={`${row.ekskulId}_${row.id}`}
-                            className="hover:bg-[#D9E8E2]/45 dark:hover:bg-[#1F3845]/75 transition-colors"
+                            className="hover:bg-[#F8F7FA] dark:hover:bg-[#373B53]/65 transition-colors"
                           >
-                            <td className="py-1.5 px-3">
-                              <p className="font-semibold text-[#172B36] dark:text-[#F1F6F4]">
+                            <td className="py-2.5 px-4">
+                              <p className="font-semibold text-[#2F2B3D] dark:text-[#E1DEF5]">
                                 {row.studentName}
                               </p>
-                              <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF] tabular-nums">
+                              <p className="text-xs text-[#6D6B77] dark:text-[#9699B5] tabular-nums">
                                 NIS {row.studentNis}
                               </p>
                             </td>
-                            <td className="py-1.5 px-2.5 text-[#1D3542] dark:text-[#D9E8E2] whitespace-nowrap">
+                            <td className="py-2.5 px-3 text-[#444050] dark:text-[#CFCBE4] whitespace-nowrap">
                               {row.studentClass || '-'}
                             </td>
-                            <td className="py-1.5 px-2.5 font-medium text-[#172B36] dark:text-[#F1F6F4]">
+                            <td className="py-2.5 px-3 font-medium text-[#2F2B3D] dark:text-[#E1DEF5]">
                               {row.ekskulName}
                             </td>
-                            <td className="py-1.5 px-2.5 text-[#3C5D68] dark:text-[#96B5AF]">
+                            <td className="py-2.5 px-3 text-[#6D6B77] dark:text-[#9699B5]">
                               {club?.pembinaName || '-'}
                             </td>
-                            <td className="py-1.5 px-2.5 text-right tabular-nums whitespace-nowrap">
-                              <span className="font-bold text-[#172B36] dark:text-[#F1F6F4]">
+                            <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">
+                              <span className="font-bold text-[#2F2B3D] dark:text-[#E1DEF5]">
                                 {row.finalScore > 0 ? `${row.finalScore.toFixed(1)}` : '-'}
                               </span>{' '}
-                              <span className="text-xs text-[#3C5D68] dark:text-[#96B5AF]">
+                              <span className="text-xs text-[#6D6B77] dark:text-[#9699B5]">
                                 (
                                 {row.predicate !== '-'
                                   ? `${row.predicate} · ${getPredicateLabel(row.predicate)}`
@@ -1151,9 +1197,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 )
                               </span>
                             </td>
-                            <td className="py-1.5 px-3 text-right whitespace-nowrap">
+                            <td className="py-2.5 px-4 text-right whitespace-nowrap">
                               <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold ${getReviewStatusTone(
+                                className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold ${getReviewStatusTone(
                                   reviewStatus
                                 )}`}
                               >
@@ -1169,13 +1215,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               )
             ) : clubBreakdown.length === 0 ? (
               <div className="py-8 px-4 text-center">
-                <p className="text-sm text-[#3C5D68] dark:text-[#96B5AF] mb-3">
+                <p className="text-sm text-[#6D6B77] dark:text-[#9699B5] mb-3">
                   Belum ada unit ekstrakurikuler yang terdaftar.
                 </p>
                 <button
                   type="button"
                   onClick={() => onNavigate('extracurriculars')}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#114C5A] hover:bg-[#0D3C47] text-[#F1F6F4] dark:bg-[#FFC801] dark:hover:bg-[#E5B400] dark:text-[#172B36] text-xs font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-[#7367F0] hover:bg-[#685DD8] text-white text-xs font-semibold cursor-pointer"
                 >
                   Tambah Ekstrakurikuler
                 </button>
@@ -1184,45 +1230,45 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="sneat-table-head text-xs font-semibold uppercase tracking-wider">
-                      <th className="py-2 px-3">Ekstrakurikuler</th>
-                      <th className="py-2 px-2.5">Pembina</th>
-                      <th className="py-2 px-2.5 text-right">Anggota</th>
-                      <th className="py-2 px-2.5 text-right">Rata-Rata</th>
-                      <th className="py-2 px-3 text-right">Finalisasi</th>
+                    <tr className="bg-[#F8F7FA] dark:bg-[#25293C] border-b border-[#E6E6EC] dark:border-[#434968] text-[11px] font-semibold uppercase tracking-wider text-[#6D6B77] dark:text-[#9699B5]">
+                      <th className="py-2.5 px-4">Ekstrakurikuler</th>
+                      <th className="py-2.5 px-3">Pembina</th>
+                      <th className="py-2.5 px-3 text-right">Anggota</th>
+                      <th className="py-2.5 px-3 text-right">Rata-Rata</th>
+                      <th className="py-2.5 px-4 text-right">Finalisasi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#C2D5CE] dark:divide-[#284756] text-sm leading-snug">
+                  <tbody className="divide-y divide-[#E6E6EC] dark:divide-[#434968] text-sm leading-snug">
                     {clubBreakdown.map((item) => (
                       <tr
                         key={item.ekskul.id}
-                        className="hover:bg-[#D9E8E2]/45 dark:hover:bg-[#1F3845]/75 transition-colors"
+                        className="hover:bg-[#F8F7FA] dark:hover:bg-[#373B53]/65 transition-colors"
                       >
-                        <td className="py-1.5 px-3">
-                          <p className="font-semibold text-[#172B36] dark:text-[#F1F6F4]">
+                        <td className="py-2.5 px-4">
+                          <p className="font-semibold text-[#2F2B3D] dark:text-[#E1DEF5]">
                             {item.ekskul.name}
                           </p>
-                          <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF]">
+                          <p className="text-xs text-[#6D6B77] dark:text-[#9699B5]">
                             {item.ekskul.category} · {item.ekskul.schedule}
                           </p>
                         </td>
-                        <td className="py-1.5 px-2.5 text-[#1D3542] dark:text-[#D9E8E2]">
+                        <td className="py-2.5 px-3 text-[#444050] dark:text-[#CFCBE4]">
                           {item.ekskul.pembinaName}
                         </td>
-                        <td className="py-1.5 px-2.5 text-right tabular-nums text-[#172B36] dark:text-[#F1F6F4]">
+                        <td className="py-2.5 px-3 text-right tabular-nums text-[#2F2B3D] dark:text-[#E1DEF5]">
                           {item.memberCount}
                         </td>
-                        <td className="py-1.5 px-2.5 text-right tabular-nums font-semibold text-[#172B36] dark:text-[#F1F6F4]">
+                        <td className="py-2.5 px-3 text-right tabular-nums font-semibold text-[#2F2B3D] dark:text-[#E1DEF5]">
                           {item.avgScore > 0 ? item.avgScore.toFixed(1) : '-'}
                         </td>
-                        <td className="py-1.5 px-3 text-right tabular-nums">
+                        <td className="py-2.5 px-4 text-right tabular-nums">
                           <span
                             className={
                               item.memberCount > 0 && item.finalized === item.memberCount
-                                ? 'text-[#114C5A] dark:text-[#FFC801] font-semibold'
+                                ? 'text-[#1A8A4B] dark:text-[#4CE08D] font-semibold'
                                 : item.memberCount > 0 && item.finalized < item.memberCount
-                                ? 'text-[#9A4A00] dark:text-[#FF9932] font-semibold'
-                                : 'text-[#3C5D68] dark:text-[#96B5AF]'
+                                ? 'text-[#B85D00] dark:text-[#FFB66B] font-semibold'
+                                : 'text-[#6D6B77] dark:text-[#9699B5]'
                             }
                           >
                             {item.finalized}/{item.memberCount}
@@ -1244,18 +1290,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {showKokurikulerSection && (
         <section aria-labelledby="section-kokurikuler-heading" className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-0.5 pt-1">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-[10px] bg-[#FF9932]/25 dark:bg-[#FF9932] text-[#172B36] flex items-center justify-center shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-[10px] bg-[#FF9F43]/16 dark:bg-[#FF9F43]/22 text-[#B85D00] dark:text-[#FFB66B] flex items-center justify-center shrink-0">
                 <BookOpenCheck className="w-4 h-4" />
               </div>
               <div>
                 <h2
                   id="section-kokurikuler-heading"
-                  className="font-display font-semibold text-base text-[#172B36] dark:text-[#F1F6F4] leading-tight"
+                  className="font-display font-semibold text-base text-[#2F2B3D] dark:text-[#E1DEF5] leading-tight"
                 >
                   Management Kokurikuler
                 </h2>
-                <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF]">
+                <p className="text-xs text-[#6D6B77] dark:text-[#9699B5]">
                   Kegiatan kokurikuler berbasis fase e-Rapor, dimensi profil lulusan, dan capaian
                   SB/BSH/MB/BB ({activeKokurikulerProjectsCount} kegiatan aktif ·{' '}
                   {periodKokurikulerAssessments.length} penilaian).
@@ -1267,7 +1313,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('academic', 'projects')}
-                className="px-2.5 py-1 rounded-lg border border-[#9CB8AE] dark:border-[#3A6173] bg-white dark:bg-[#1F3845] hover:bg-[#D9E8E2]/60 dark:hover:bg-[#254352] text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] transition-colors cursor-pointer whitespace-nowrap"
+                className="px-3 py-1.5 rounded-lg border border-[#D8D6DE] dark:border-[#434968] bg-white dark:bg-[#2F3349] hover:bg-[#F3F2F7] dark:hover:bg-[#373B53] text-xs font-semibold text-[#2F2B3D] dark:text-[#E1DEF5] transition-colors cursor-pointer whitespace-nowrap"
               >
                 Kegiatan & Target
               </button>
@@ -1275,7 +1321,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('academic', 'grading')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FF9932]/20 hover:bg-[#FF9932]/35 dark:bg-[#1F3845] dark:hover:bg-[#254352] text-xs font-semibold text-[#172B36] dark:text-[#FF9932] transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#FF9F43]/16 hover:bg-[#FF9F43]/26 dark:bg-[#FF9F43]/22 dark:hover:bg-[#FF9F43]/32 text-xs font-semibold text-[#B85D00] dark:text-[#FFB66B] transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <span>Input Nilai Kokurikuler</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -1284,7 +1330,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('academic', 'reports')}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FF9932] hover:bg-[#F0881F] text-xs font-semibold text-[#172B36] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#7367F0] hover:bg-[#685DD8] text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span>Rekap & Rapor</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -1293,13 +1339,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           {kokurikulerPendingCount > 0 && canWriteKokurikulerGrades && (
-            <div className="sneat-card rounded-[12px] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-[#FF9932]/65 dark:border-[#FF9932]/45">
+            <div className="vuexy-card rounded-[12px] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-[#FF9F43]/45 dark:border-[#FF9F43]/40">
               <div className="flex items-start sm:items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-[#FF9932]/25 text-[#172B36] dark:bg-[#FF9932] dark:text-[#172B36] flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-[#FF9F43]/16 text-[#B85D00] dark:bg-[#FF9F43]/22 dark:text-[#FFB66B] flex items-center justify-center shrink-0">
                   <AlertCircle className="w-4 h-4" />
                 </div>
-                <p className="text-xs sm:text-sm font-medium text-[#172B36] dark:text-[#D9E8E2]">
-                  <span className="font-semibold">
+                <p className="text-xs sm:text-sm font-medium text-[#2F2B3D] dark:text-[#CFCBE4]">
+                  <span className="font-semibold tabular-nums">
                     {kokurikulerPendingCount} penilaian kokurikuler
                   </span>{' '}
                   menunggu penyelesaian capaian dimensi atau finalisasi rapor kokurikuler.
@@ -1308,7 +1354,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('academic', 'grading')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FF9932]/20 hover:bg-[#FF9932]/35 dark:bg-[#1F3845] dark:hover:bg-[#254352] text-[#172B36] dark:text-[#FF9932] text-xs font-semibold whitespace-nowrap self-start sm:self-center cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FF9F43]/18 hover:bg-[#FF9F43]/28 text-[#B85D00] dark:bg-[#FF9F43]/22 dark:text-[#FFB66B] text-xs font-semibold whitespace-nowrap self-start sm:self-center cursor-pointer"
               >
                 <span>Lengkapi Capaian</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -1316,98 +1362,98 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           )}
 
-          {/* Kokurikuler 4 KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-            <div className="sneat-card rounded-[12px] p-3.5 flex items-start justify-between gap-3">
+          {/* Kokurikuler 4 Vuexy KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div className="vuexy-card rounded-[12px] p-4 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#3C5D68] dark:text-[#96B5AF]">
+                <p className="text-xs font-medium text-[#6D6B77] dark:text-[#9699B5]">
                   Kegiatan Kokurikuler Aktif
                 </p>
-                <p className="font-display font-bold text-xl text-[#172B36] dark:text-[#F1F6F4] mt-1 tabular-nums">
+                <p className="font-display font-bold text-2xl text-[#2F2B3D] dark:text-[#E1DEF5] mt-1 tabular-nums">
                   {activeKokurikulerProjectsCount}
                 </p>
-                <p className="text-xs font-medium text-[#9A4A00] dark:text-[#FF9932] mt-1 tabular-nums">
+                <p className="text-xs font-medium text-[#B85D00] dark:text-[#FFB66B] mt-1.5 tabular-nums">
                   {periodKokurikulerProjects.length} kegiatan terdaftar
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-[10px] bg-[#FF9932]/25 dark:bg-[#FF9932] text-[#172B36] flex items-center justify-center shrink-0">
-                <Compass className="w-4 h-4" />
+              <div className="w-10 h-10 rounded-[10px] bg-[#FF9F43]/16 dark:bg-[#FF9F43]/22 text-[#B85D00] dark:text-[#FFB66B] flex items-center justify-center shrink-0">
+                <Compass className="w-5 h-5" />
               </div>
             </div>
 
-            <div className="sneat-card rounded-[12px] p-3.5 flex items-start justify-between gap-3">
+            <div className="vuexy-card rounded-[12px] p-4 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#3C5D68] dark:text-[#96B5AF]">
+                <p className="text-xs font-medium text-[#6D6B77] dark:text-[#9699B5]">
                   Peserta Kokurikuler
                 </p>
-                <p className="font-display font-bold text-xl text-[#172B36] dark:text-[#F1F6F4] mt-1 tabular-nums">
+                <p className="font-display font-bold text-2xl text-[#2F2B3D] dark:text-[#E1DEF5] mt-1 tabular-nums">
                   {kokurikulerUniqueStudentsCount}
                 </p>
-                <p className="text-xs font-medium text-[#114C5A] dark:text-[#D9E8E2] mt-1 tabular-nums">
+                <p className="text-xs font-medium text-[#00899B] dark:text-[#33D0E4] mt-1.5 tabular-nums">
                   {periodKokurikulerAssessments.length} penilaian kegiatan
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-[10px] bg-[#D9E8E2] dark:bg-[#114C5A] text-[#114C5A] dark:text-[#FFC801] flex items-center justify-center shrink-0">
-                <Users className="w-4 h-4" />
+              <div className="w-10 h-10 rounded-[10px] bg-[#00BAD1]/12 dark:bg-[#00BAD1]/20 text-[#00899B] dark:text-[#33D0E4] flex items-center justify-center shrink-0">
+                <Users className="w-5 h-5" />
               </div>
             </div>
 
-            <div className="sneat-card rounded-[12px] p-3.5 flex items-start justify-between gap-3">
+            <div className="vuexy-card rounded-[12px] p-4 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#3C5D68] dark:text-[#96B5AF]">
+                <p className="text-xs font-medium text-[#6D6B77] dark:text-[#9699B5]">
                   Progres Penilaian Kokurikuler
                 </p>
-                <p className="font-display font-bold text-xl text-[#172B36] dark:text-[#F1F6F4] mt-1 tabular-nums">
+                <p className="font-display font-bold text-2xl text-[#2F2B3D] dark:text-[#E1DEF5] mt-1 tabular-nums">
                   {kokurikulerProgressPct}%
                 </p>
-                <p className="text-xs font-medium text-[#114C5A] dark:text-[#FFC801] mt-1 tabular-nums">
+                <p className="text-xs font-medium text-[#1A8A4B] dark:text-[#4CE08D] mt-1.5 tabular-nums">
                   {kokurikulerFinalizedCount} dari {periodKokurikulerAssessments.length}{' '}
                   terverifikasi
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-[10px] bg-[#FFC801]/25 dark:bg-[#FFC801] text-[#172B36] flex items-center justify-center shrink-0">
-                <ClipboardCheck className="w-4 h-4" />
+              <div className="w-10 h-10 rounded-[10px] bg-[#28C76F]/14 dark:bg-[#28C76F]/20 text-[#1A8A4B] dark:text-[#4CE08D] flex items-center justify-center shrink-0">
+                <ClipboardCheck className="w-5 h-5" />
               </div>
             </div>
 
-            <div className="sneat-card rounded-[12px] p-3.5 flex items-start justify-between gap-3">
+            <div className="vuexy-card rounded-[12px] p-4 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#3C5D68] dark:text-[#96B5AF]">
+                <p className="text-xs font-medium text-[#6D6B77] dark:text-[#9699B5]">
                   Rapor Kokurikuler Siap Cetak
                 </p>
-                <p className="font-display font-bold text-xl text-[#172B36] dark:text-[#F1F6F4] mt-1 tabular-nums">
+                <p className="font-display font-bold text-2xl text-[#2F2B3D] dark:text-[#E1DEF5] mt-1 tabular-nums">
                   {kokurikulerFinalizedCount}
                 </p>
-                <p className="text-xs font-medium text-[#9A4A00] dark:text-[#FF9932] mt-1 tabular-nums">
+                <p className="text-xs font-medium text-[#7367F0] dark:text-[#9E95F5] mt-1.5 tabular-nums">
                   {kokurikulerPendingCount} menunggu review/draf
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-[10px] bg-[#E5EFEA] dark:bg-[#1F3845] text-[#114C5A] dark:text-[#D9E8E2] flex items-center justify-center shrink-0">
-                <FileCheck2 className="w-4 h-4" />
+              <div className="w-10 h-10 rounded-[10px] bg-[#7367F0]/12 dark:bg-[#7367F0]/22 text-[#7367F0] dark:text-[#9E95F5] flex items-center justify-center shrink-0">
+                <FileCheck2 className="w-5 h-5" />
               </div>
             </div>
           </div>
 
           {/* Kokurikuler Charts Row */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
-            <div className="lg:col-span-7 sneat-card rounded-[12px] p-4 min-w-0 flex flex-col justify-between">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <div className="lg:col-span-7 vuexy-card rounded-[12px] p-5 min-w-0 flex flex-col justify-between">
               <div>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-1">
                   <div className="flex items-center gap-2">
-                    <BarChart3 className="w-4 h-4 text-[#9A4A00] dark:text-[#FF9932]" />
-                    <h3 className="font-display font-semibold text-base text-[#172B36] dark:text-[#F1F6F4]">
+                    <BarChart3 className="w-4 h-4 text-[#B85D00] dark:text-[#FFB66B]" />
+                    <h3 className="font-display font-semibold text-base text-[#2F2B3D] dark:text-[#E1DEF5]">
                       Progres Penilaian Kokurikuler
                     </h3>
                   </div>
 
-                  <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#D9E8E2]/70 dark:bg-[#0F1F28] border border-[#C2D5CE] dark:border-[#284756] self-start sm:self-auto">
+                  <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#F3F2F7] dark:bg-[#25293C] self-start sm:self-auto">
                     <button
                       type="button"
                       onClick={() => setKokurikulerChartMode('projects')}
                       className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                         kokurikulerChartMode === 'projects'
-                          ? 'bg-[#FF9932] text-[#172B36] shadow-xs'
-                          : 'text-[#3C5D68] dark:text-[#96B5AF] hover:text-[#172B36] dark:hover:text-[#F1F6F4]'
+                          ? 'bg-[#7367F0] text-white shadow-xs'
+                          : 'text-[#6D6B77] dark:text-[#9699B5] hover:text-[#2F2B3D] dark:hover:text-[#E1DEF5]'
                       }`}
                     >
                       Per Kegiatan
@@ -1417,35 +1463,35 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       onClick={() => setKokurikulerChartMode('phases')}
                       className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                         kokurikulerChartMode === 'phases'
-                          ? 'bg-[#FF9932] text-[#172B36] shadow-xs'
-                          : 'text-[#3C5D68] dark:text-[#96B5AF] hover:text-[#172B36] dark:hover:text-[#F1F6F4]'
+                          ? 'bg-[#7367F0] text-white shadow-xs'
+                          : 'text-[#6D6B77] dark:text-[#9699B5] hover:text-[#2F2B3D] dark:hover:text-[#E1DEF5]'
                       }`}
                     >
                       Per Fase (A–C)
                     </button>
                   </div>
                 </div>
-                <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF] mb-4">
+                <p className="text-xs text-[#6D6B77] dark:text-[#9699B5] mb-4">
                   {kokurikulerChartMode === 'projects'
                     ? 'Perbandingan peserta terdaftar dan penilaian terverifikasi pada tiap kegiatan kokurikuler.'
                     : 'Sebaran jumlah peserta dan finalisasi penilaian kokurikuler pada Fase A, Fase B, dan Fase C.'}
                 </p>
 
                 {periodKokurikulerProjects.length === 0 ? (
-                  <div className="h-[240px] flex flex-col items-center justify-center text-center">
-                    <p className="text-sm text-[#3C5D68] dark:text-[#96B5AF] mb-3">
+                  <div className="h-[245px] flex flex-col items-center justify-center text-center">
+                    <p className="text-sm text-[#6D6B77] dark:text-[#9699B5] mb-3">
                       Belum ada kegiatan kokurikuler untuk ditampilkan pada grafik.
                     </p>
                     <button
                       type="button"
                       onClick={() => onNavigate('academic', 'projects')}
-                      className="px-4 py-2 rounded-lg bg-[#FF9932] hover:bg-[#F0881F] text-[#172B36] text-xs font-semibold cursor-pointer"
+                      className="px-4 py-2 rounded-lg bg-[#7367F0] hover:bg-[#685DD8] text-white text-xs font-semibold cursor-pointer"
                     >
                       Kelola Kegiatan Kokurikuler
                     </button>
                   </div>
                 ) : (
-                  <div className="w-full h-[245px] min-w-0">
+                  <div className="w-full h-[250px] min-w-0">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
                         data={kokurikulerChartData}
@@ -1472,8 +1518,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <Tooltip
                           cursor={{
                             fill: isDark
-                              ? 'rgba(255, 153, 50, 0.14)'
-                              : 'rgba(255, 153, 50, 0.10)',
+                              ? 'rgba(255, 159, 67, 0.14)'
+                              : 'rgba(255, 159, 67, 0.1)',
                           }}
                           contentStyle={{
                             backgroundColor: chartTooltipBg,
@@ -1481,7 +1527,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             borderRadius: '10px',
                             fontSize: '12px',
                             color: chartTooltipText,
-                            boxShadow: '0 6px 16px rgba(23, 43, 54, 0.16)',
+                            boxShadow: '0 6px 18px rgba(47, 43, 61, 0.14)',
                           }}
                         />
                         <Legend
@@ -1496,14 +1542,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <Bar
                           dataKey="participantCount"
                           name="Total Peserta"
-                          fill="#FF9932"
+                          fill="#FF9F43"
                           radius={[6, 6, 0, 0]}
                           maxBarSize={28}
                         />
                         <Bar
                           dataKey="finalized"
                           name="Terverifikasi"
-                          fill={isDark ? '#FFC801' : '#114C5A'}
+                          fill="#7367F0"
                           radius={[6, 6, 0, 0]}
                           maxBarSize={28}
                         />
@@ -1515,32 +1561,32 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
 
             {/* Kokurikuler Scale Donut */}
-            <div className="lg:col-span-5 sneat-card rounded-[12px] p-4 flex flex-col justify-between">
+            <div className="lg:col-span-5 vuexy-card rounded-[12px] p-5 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <div className="flex items-center gap-2">
-                    <PieChartIcon className="w-4 h-4 text-[#9A4A00] dark:text-[#FF9932]" />
-                    <h3 className="font-display font-semibold text-base text-[#172B36] dark:text-[#F1F6F4]">
+                    <PieChartIcon className="w-4 h-4 text-[#B85D00] dark:text-[#FFB66B]" />
+                    <h3 className="font-display font-semibold text-base text-[#2F2B3D] dark:text-[#E1DEF5]">
                       Distribusi Capaian Kokurikuler
                     </h3>
                   </div>
-                  <span className="text-xs font-medium text-[#3C5D68] dark:text-[#96B5AF] tabular-nums">
+                  <span className="text-xs font-medium text-[#6D6B77] dark:text-[#9699B5] tabular-nums">
                     {periodKokurikulerAssessments.length} penilaian
                   </span>
                 </div>
-                <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF] mb-3.5">
+                <p className="text-xs text-[#6D6B77] dark:text-[#9699B5] mb-4">
                   Sebaran capaian dimensi e-Rapor (SB, BSH, MB, BB) pada semester aktif.
                 </p>
 
                 <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-4">
-                  <div className="relative w-[132px] h-[132px] shrink-0">
+                  <div className="relative w-[134px] h-[134px] shrink-0">
                     <svg viewBox="0 0 140 140" className="w-full h-full -rotate-90">
                       <circle
                         cx="70"
                         cy="70"
                         r="54"
                         fill="none"
-                        stroke={isDark ? '#1F3845' : '#D9E8E2'}
+                        stroke={isDark ? '#373B53' : '#EFEFF4'}
                         strokeWidth="16"
                       />
                       {kokurikulerDonutArcs.map((seg) => (
@@ -1559,10 +1605,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       ))}
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                      <span className="font-display font-bold text-xl text-[#172B36] dark:text-[#F1F6F4] tabular-nums leading-none">
+                      <span className="font-display font-bold text-xl text-[#2F2B3D] dark:text-[#E1DEF5] tabular-nums leading-none">
                         {periodKokurikulerAssessments.length}
                       </span>
-                      <span className="text-xs font-medium text-[#3C5D68] dark:text-[#96B5AF] mt-1">
+                      <span className="text-xs font-medium text-[#6D6B77] dark:text-[#9699B5] mt-1">
                         Capaian
                       </span>
                     </div>
@@ -1571,16 +1617,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <div className="flex-1 w-full space-y-2.5">
                     {kokurikulerScaleSegments.map((seg) => (
                       <div key={seg.key} className="flex items-center justify-between text-xs gap-2">
-                        <span className="inline-flex items-center gap-2 font-medium text-[#1D3542] dark:text-[#D9E8E2] min-w-0">
+                        <span className="inline-flex items-center gap-2 font-medium text-[#444050] dark:text-[#CFCBE4] min-w-0">
                           <span
-                            className="w-2.5 h-2.5 rounded-sm shrink-0"
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
                             style={{ backgroundColor: seg.color }}
                           />
                           <span className="truncate">{seg.label}</span>
                         </span>
-                        <span className="tabular-nums font-semibold text-[#172B36] dark:text-[#F1F6F4] shrink-0">
+                        <span className="tabular-nums font-semibold text-[#2F2B3D] dark:text-[#E1DEF5] shrink-0">
                           {seg.count}{' '}
-                          <span className="font-normal text-[#3C5D68] dark:text-[#96B5AF]">
+                          <span className="font-normal text-[#6D6B77] dark:text-[#9699B5]">
                             ({seg.pct}%)
                           </span>
                         </span>
@@ -1590,8 +1636,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
               </div>
 
-              <div className="mt-4 pt-3.5 border-t border-[#C2D5CE] dark:border-[#284756] flex items-center justify-between gap-2">
-                <span className="text-xs text-[#3C5D68] dark:text-[#96B5AF]">
+              <div className="mt-4 pt-3.5 border-t border-[#E6E6EC] dark:border-[#434968] flex items-center justify-between gap-2">
+                <span className="text-xs text-[#6D6B77] dark:text-[#9699B5]">
                   Skala e-Rapor: SB, BSH, MB, BB
                 </span>
                 <button
@@ -1599,7 +1645,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   onClick={() =>
                     onNavigate('academic', canWriteKokurikulerGrades ? 'grading' : 'reports')
                   }
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#9A4A00] hover:text-[#172B36] dark:text-[#FF9932] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7367F0] hover:text-[#685DD8] dark:text-[#9E95F5] cursor-pointer"
                 >
                   <span>
                     {canWriteKokurikulerGrades
@@ -1613,15 +1659,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           {/* Kokurikuler Recap Table */}
-          <div className="sneat-card rounded-[12px] overflow-hidden">
-            <div className="p-3.5 sm:p-4 border-b border-[#C2D5CE] dark:border-[#284756] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div className="vuexy-card rounded-[12px] overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-[#E6E6EC] dark:border-[#434968] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div>
-                <h3 className="font-display font-semibold text-base text-[#172B36] dark:text-[#F1F6F4]">
+                <h3 className="font-display font-semibold text-base text-[#2F2B3D] dark:text-[#E1DEF5]">
                   {kokurikulerTableMode === 'recent'
                     ? 'Rekap Penilaian Kokurikuler Terbaru'
                     : 'Progres Penilaian per Kegiatan Kokurikuler'}
                 </h3>
-                <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF] mt-0.5">
+                <p className="text-xs text-[#6D6B77] dark:text-[#9699B5] mt-0.5">
                   {kokurikulerTableMode === 'recent'
                     ? 'Ringkasan capaian kokurikuler siswa berdasarkan kegiatan, fase, fasilitator, dan status verifikasi.'
                     : 'Rekap jumlah peserta, capaian SB/BSH, dan progres finalisasi tiap kegiatan kokurikuler.'}
@@ -1630,7 +1676,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
               <div className="flex flex-wrap items-center gap-2">
                 {kokurikulerTableMode === 'recent' && (
-                  <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#D9E8E2]/70 dark:bg-[#0F1F28] border border-[#C2D5CE] dark:border-[#284756]">
+                  <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#F3F2F7] dark:bg-[#25293C]">
                     {(['Semua', 'Terverifikasi', 'Menunggu Review', 'Draft'] as const).map(
                       (status) => (
                         <button
@@ -1639,8 +1685,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           onClick={() => setKokurikulerStatusFilter(status)}
                           className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                             kokurikulerStatusFilter === status
-                              ? 'bg-white dark:bg-[#172B36] text-[#114C5A] dark:text-[#FF9932] shadow-xs'
-                              : 'text-[#3C5D68] dark:text-[#96B5AF] hover:text-[#172B36] dark:hover:text-[#F1F6F4]'
+                              ? 'bg-white dark:bg-[#2F3349] text-[#7367F0] dark:text-[#9E95F5] shadow-xs'
+                              : 'text-[#6D6B77] dark:text-[#9699B5] hover:text-[#2F2B3D] dark:hover:text-[#E1DEF5]'
                           }`}
                         >
                           {status}
@@ -1650,14 +1696,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </div>
                 )}
 
-                <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#D9E8E2]/70 dark:bg-[#0F1F28] border border-[#C2D5CE] dark:border-[#284756]">
+                <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#F3F2F7] dark:bg-[#25293C]">
                   <button
                     type="button"
                     onClick={() => setKokurikulerTableMode('recent')}
                     className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       kokurikulerTableMode === 'recent'
-                        ? 'bg-[#FF9932] text-[#172B36]'
-                        : 'text-[#3C5D68] dark:text-[#96B5AF] hover:text-[#172B36] dark:hover:text-[#F1F6F4]'
+                        ? 'bg-[#7367F0] text-white shadow-xs'
+                        : 'text-[#6D6B77] dark:text-[#9699B5] hover:text-[#2F2B3D] dark:hover:text-[#E1DEF5]'
                     }`}
                   >
                     Aktivitas Siswa
@@ -1667,8 +1713,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     onClick={() => setKokurikulerTableMode('projects')}
                     className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       kokurikulerTableMode === 'projects'
-                        ? 'bg-[#FF9932] text-[#172B36]'
-                        : 'text-[#3C5D68] dark:text-[#96B5AF] hover:text-[#172B36] dark:hover:text-[#F1F6F4]'
+                        ? 'bg-[#7367F0] text-white shadow-xs'
+                        : 'text-[#6D6B77] dark:text-[#9699B5] hover:text-[#2F2B3D] dark:hover:text-[#E1DEF5]'
                     }`}
                   >
                     Per Kegiatan
@@ -1680,7 +1726,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {kokurikulerTableMode === 'recent' ? (
               recentKokurikulerRows.length === 0 ? (
                 <div className="py-10 px-4 text-center">
-                  <p className="text-sm text-[#3C5D68] dark:text-[#96B5AF] mb-3">
+                  <p className="text-sm text-[#6D6B77] dark:text-[#9699B5] mb-3">
                     {periodKokurikulerAssessments.length === 0
                       ? 'Belum ada data penilaian kokurikuler pada semester aktif.'
                       : `Tidak ada data penilaian kokurikuler dengan status "${kokurikulerStatusFilter}".`}
@@ -1690,7 +1736,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     onClick={() =>
                       onNavigate('academic', canWriteKokurikulerGrades ? 'grading' : 'projects')
                     }
-                    className="px-4 py-2 rounded-lg bg-[#FF9932] hover:bg-[#F0881F] text-[#172B36] text-xs font-semibold cursor-pointer"
+                    className="px-4 py-2 rounded-lg bg-[#7367F0] hover:bg-[#685DD8] text-white text-xs font-semibold cursor-pointer"
                   >
                     {canWriteKokurikulerGrades
                       ? 'Buka Input Nilai Kokurikuler'
@@ -1701,56 +1747,56 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="sneat-table-head text-xs font-semibold uppercase tracking-wider">
-                        <th className="py-2 px-3">Nama Siswa</th>
-                        <th className="py-2 px-2.5">Kelas</th>
-                        <th className="py-2 px-2.5">Kegiatan Kokurikuler</th>
-                        <th className="py-2 px-2.5">Fase</th>
-                        <th className="py-2 px-2.5">Fasilitator</th>
-                        <th className="py-2 px-2.5 text-right">Capaian Akhir</th>
-                        <th className="py-2 px-3 text-right">Status</th>
+                      <tr className="bg-[#F8F7FA] dark:bg-[#25293C] border-b border-[#E6E6EC] dark:border-[#434968] text-[11px] font-semibold uppercase tracking-wider text-[#6D6B77] dark:text-[#9699B5]">
+                        <th className="py-2.5 px-4">Nama Siswa</th>
+                        <th className="py-2.5 px-3">Kelas</th>
+                        <th className="py-2.5 px-3">Kegiatan Kokurikuler</th>
+                        <th className="py-2.5 px-3">Fase</th>
+                        <th className="py-2.5 px-3">Fasilitator</th>
+                        <th className="py-2.5 px-3 text-right">Capaian Akhir</th>
+                        <th className="py-2.5 px-4 text-right">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#C2D5CE] dark:divide-[#284756] text-sm leading-snug">
+                    <tbody className="divide-y divide-[#E6E6EC] dark:divide-[#434968] text-sm leading-snug">
                       {recentKokurikulerRows.map((row) => {
                         const project = projectMap.get(row.projectId);
                         const reviewStatus = resolveKokurikulerReviewStatus(row);
                         return (
                           <tr
                             key={`${row.projectId}_${row.id}`}
-                            className="hover:bg-[#D9E8E2]/45 dark:hover:bg-[#1F3845]/75 transition-colors"
+                            className="hover:bg-[#F8F7FA] dark:hover:bg-[#373B53]/65 transition-colors"
                           >
-                            <td className="py-1.5 px-3">
-                              <p className="font-semibold text-[#172B36] dark:text-[#F1F6F4]">
+                            <td className="py-2.5 px-4">
+                              <p className="font-semibold text-[#2F2B3D] dark:text-[#E1DEF5]">
                                 {row.studentName}
                               </p>
-                              <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF] tabular-nums">
+                              <p className="text-xs text-[#6D6B77] dark:text-[#9699B5] tabular-nums">
                                 NIS {row.studentNis}
                               </p>
                             </td>
-                            <td className="py-1.5 px-2.5 text-[#1D3542] dark:text-[#D9E8E2] whitespace-nowrap">
+                            <td className="py-2.5 px-3 text-[#444050] dark:text-[#CFCBE4] whitespace-nowrap">
                               {row.studentClass || '-'}
                             </td>
-                            <td className="py-1.5 px-2.5 font-medium text-[#172B36] dark:text-[#F1F6F4]">
+                            <td className="py-2.5 px-3 font-medium text-[#2F2B3D] dark:text-[#E1DEF5]">
                               {row.projectTitle}
                             </td>
-                            <td className="py-1.5 px-2.5 text-[#3C5D68] dark:text-[#96B5AF] whitespace-nowrap">
+                            <td className="py-2.5 px-3 text-[#6D6B77] dark:text-[#9699B5] whitespace-nowrap">
                               {row.phase || project?.phase || '-'}
                             </td>
-                            <td className="py-1.5 px-2.5 text-[#3C5D68] dark:text-[#96B5AF]">
+                            <td className="py-2.5 px-3 text-[#6D6B77] dark:text-[#9699B5]">
                               {project?.facilitatorName || '-'}
                             </td>
-                            <td className="py-1.5 px-2.5 text-right whitespace-nowrap">
-                              <span className="font-bold text-[#172B36] dark:text-[#F1F6F4]">
+                            <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                              <span className="font-bold text-[#2F2B3D] dark:text-[#E1DEF5]">
                                 {row.overallPredicate !== '-' ? row.overallPredicate : '-'}
                               </span>{' '}
-                              <span className="text-xs text-[#3C5D68] dark:text-[#96B5AF]">
+                              <span className="text-xs text-[#6D6B77] dark:text-[#9699B5]">
                                 ({getKokurikulerScaleLabel(row.overallPredicate)})
                               </span>
                             </td>
-                            <td className="py-1.5 px-3 text-right whitespace-nowrap">
+                            <td className="py-2.5 px-4 text-right whitespace-nowrap">
                               <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold ${getReviewStatusTone(
+                                className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold ${getReviewStatusTone(
                                   reviewStatus
                                 )}`}
                               >
@@ -1766,13 +1812,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               )
             ) : projectBreakdown.length === 0 ? (
               <div className="py-8 px-4 text-center">
-                <p className="text-sm text-[#3C5D68] dark:text-[#96B5AF] mb-3">
+                <p className="text-sm text-[#6D6B77] dark:text-[#9699B5] mb-3">
                   Belum ada kegiatan kokurikuler yang terdaftar.
                 </p>
                 <button
                   type="button"
                   onClick={() => onNavigate('academic', 'projects')}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#FF9932] hover:bg-[#F0881F] text-[#172B36] text-xs font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-[#7367F0] hover:bg-[#685DD8] text-white text-xs font-semibold cursor-pointer"
                 >
                   Tambah Kegiatan Kokurikuler
                 </button>
@@ -1781,49 +1827,49 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="sneat-table-head text-xs font-semibold uppercase tracking-wider">
-                      <th className="py-2 px-3">Kegiatan Kokurikuler</th>
-                      <th className="py-2 px-2.5">Fase</th>
-                      <th className="py-2 px-2.5">Fasilitator</th>
-                      <th className="py-2 px-2.5 text-right">Peserta</th>
-                      <th className="py-2 px-2.5 text-right">SB / BSH</th>
-                      <th className="py-2 px-3 text-right">Finalisasi</th>
+                    <tr className="bg-[#F8F7FA] dark:bg-[#25293C] border-b border-[#E6E6EC] dark:border-[#434968] text-[11px] font-semibold uppercase tracking-wider text-[#6D6B77] dark:text-[#9699B5]">
+                      <th className="py-2.5 px-4">Kegiatan Kokurikuler</th>
+                      <th className="py-2.5 px-3">Fase</th>
+                      <th className="py-2.5 px-3">Fasilitator</th>
+                      <th className="py-2.5 px-3 text-right">Peserta</th>
+                      <th className="py-2.5 px-3 text-right">SB / BSH</th>
+                      <th className="py-2.5 px-4 text-right">Finalisasi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#C2D5CE] dark:divide-[#284756] text-sm leading-snug">
+                  <tbody className="divide-y divide-[#E6E6EC] dark:divide-[#434968] text-sm leading-snug">
                     {projectBreakdown.map((item) => (
                       <tr
                         key={item.project.id}
-                        className="hover:bg-[#D9E8E2]/45 dark:hover:bg-[#1F3845]/75 transition-colors"
+                        className="hover:bg-[#F8F7FA] dark:hover:bg-[#373B53]/65 transition-colors"
                       >
-                        <td className="py-1.5 px-3">
-                          <p className="font-semibold text-[#172B36] dark:text-[#F1F6F4]">
+                        <td className="py-2.5 px-4">
+                          <p className="font-semibold text-[#2F2B3D] dark:text-[#E1DEF5]">
                             {item.project.title}
                           </p>
-                          <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF]">
+                          <p className="text-xs text-[#6D6B77] dark:text-[#9699B5]">
                             {item.project.theme}
                           </p>
                         </td>
-                        <td className="py-1.5 px-2.5 text-[#1D3542] dark:text-[#D9E8E2] whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-[#444050] dark:text-[#CFCBE4] whitespace-nowrap">
                           {item.project.phase}
                         </td>
-                        <td className="py-1.5 px-2.5 text-[#3C5D68] dark:text-[#96B5AF]">
+                        <td className="py-2.5 px-3 text-[#6D6B77] dark:text-[#9699B5]">
                           {item.project.facilitatorName}
                         </td>
-                        <td className="py-1.5 px-2.5 text-right tabular-nums text-[#172B36] dark:text-[#F1F6F4]">
+                        <td className="py-2.5 px-3 text-right tabular-nums text-[#2F2B3D] dark:text-[#E1DEF5]">
                           {item.participantCount}
                         </td>
-                        <td className="py-1.5 px-2.5 text-right tabular-nums text-[#172B36] dark:text-[#F1F6F4]">
+                        <td className="py-2.5 px-3 text-right tabular-nums text-[#2F2B3D] dark:text-[#E1DEF5]">
                           {item.sbCount} SB · {item.bshCount} BSH
                         </td>
-                        <td className="py-1.5 px-3 text-right tabular-nums">
+                        <td className="py-2.5 px-4 text-right tabular-nums">
                           <span
                             className={
                               item.participantCount > 0 && item.finalized === item.participantCount
-                                ? 'text-[#114C5A] dark:text-[#FFC801] font-semibold'
+                                ? 'text-[#1A8A4B] dark:text-[#4CE08D] font-semibold'
                                 : item.participantCount > 0 && item.finalized < item.participantCount
-                                ? 'text-[#9A4A00] dark:text-[#FF9932] font-semibold'
-                                : 'text-[#3C5D68] dark:text-[#96B5AF]'
+                                ? 'text-[#B85D00] dark:text-[#FFB66B] font-semibold'
+                                : 'text-[#6D6B77] dark:text-[#9699B5]'
                             }
                           >
                             {item.finalized}/{item.participantCount}

@@ -17,7 +17,10 @@ import {
   Extracurricular,
   KokurikulerAssessment,
   KokurikulerProject,
+  ReportPaperSize,
   SchoolSetting,
+  SignatureImageAssetConfig,
+  SignatureStampSetting,
   Student,
 } from '../types/domain';
 import { formatIndicatorScoresSummary, getPredicateLabel } from '../utils/grading';
@@ -27,7 +30,100 @@ import {
   resolveKokurikulerActivities,
 } from '../utils/kokurikuler';
 import type { RoleKpiReport } from '../utils/roleKpi';
+import {
+  computeSignatureBoxMm,
+  ProcessedSignatureAsset,
+  processSignatureStampAsset,
+} from '../utils/signatureImage';
 import { getSchoolHeaderSummary } from './exportService';
+
+interface PdfSignatureBundle {
+  setting: SignatureStampSetting;
+  principal: ProcessedSignatureAsset | null;
+  curriculumManager: ProcessedSignatureAsset | null;
+  stamp: ProcessedSignatureAsset | null;
+}
+
+function resolvePdfPaperFormat(
+  paperSize?: ReportPaperSize,
+  setting?: SignatureStampSetting | null
+): 'a4' | [number, number] {
+  const active = paperSize ?? setting?.paperSize ?? 'A4';
+  return active === 'F4' ? [215, 330] : 'a4';
+}
+
+async function resolvePdfSignatureBundle(
+  setting?: SignatureStampSetting | null
+): Promise<PdfSignatureBundle | null> {
+  if (!setting || setting.mode !== 'digital') return null;
+  const [principal, curriculumManager, stamp] = await Promise.all([
+    processSignatureStampAsset(setting.principalSignature),
+    processSignatureStampAsset(setting.curriculumManagerSignature),
+    processSignatureStampAsset(setting.schoolStamp),
+  ]);
+  return {
+    setting,
+    principal,
+    curriculumManager,
+    stamp,
+  };
+}
+
+function addProcessedAssetToPdf(
+  doc: jsPDF,
+  config: SignatureImageAssetConfig,
+  asset: ProcessedSignatureAsset | null,
+  kind: 'signature' | 'stamp',
+  slotCenterX: number,
+  slotCenterY: number
+): void {
+  if (!asset) return;
+  const box = computeSignatureBoxMm(config, asset.aspectRatio, kind);
+  const x = slotCenterX + box.offsetXMm - box.widthMm / 2;
+  const y = slotCenterY + box.offsetYMm - box.heightMm / 2;
+  doc.addImage(asset.pdfDataUrl, 'PNG', x, y, box.widthMm, box.heightMm, undefined, 'FAST');
+}
+
+function drawPdfSignatureSlot(
+  doc: jsPDF,
+  bundle: PdfSignatureBundle | null,
+  slot: 'principal' | 'curriculumManager',
+  slotCenterX: number,
+  slotCenterY: number,
+  includeStampOnPrincipal = true
+): void {
+  if (!bundle) return;
+  if (slot === 'principal') {
+    addProcessedAssetToPdf(
+      doc,
+      bundle.setting.principalSignature,
+      bundle.principal,
+      'signature',
+      slotCenterX,
+      slotCenterY
+    );
+    if (includeStampOnPrincipal) {
+      addProcessedAssetToPdf(
+        doc,
+        bundle.setting.schoolStamp,
+        bundle.stamp,
+        'stamp',
+        slotCenterX,
+        slotCenterY
+      );
+    }
+    return;
+  }
+
+  addProcessedAssetToPdf(
+    doc,
+    bundle.setting.curriculumManagerSignature,
+    bundle.curriculumManager,
+    'signature',
+    slotCenterX,
+    slotCenterY
+  );
+}
 
 type JsPdfWithTable = jsPDF & {
   lastAutoTable?: {
@@ -221,6 +317,8 @@ function drawSchoolKop(
 export async function generateRekapPdf(options: {
   rows: EnrollmentAssessment[];
   schoolSetting: SchoolSetting | null;
+  signatureStampSetting?: SignatureStampSetting | null;
+  paperSize?: ReportPaperSize;
   period: AcademicPeriod;
   curriculumFormat: CurriculumType;
   signerName?: string;
@@ -235,6 +333,8 @@ export async function generateRekapPdf(options: {
   const {
     rows,
     schoolSetting,
+    signatureStampSetting = null,
+    paperSize,
     period,
     curriculumFormat,
     signerName,
@@ -250,9 +350,16 @@ export async function generateRekapPdf(options: {
 
   const clubMap = new Map(extracurriculars.map((ek) => [ek.id, ek]));
   const school = getSchoolHeaderSummary(schoolSetting);
-  const sealPng = await getSchoolSealPngDataUrl();
+  const [sealPng, sigBundle] = await Promise.all([
+    getSchoolSealPngDataUrl(),
+    resolvePdfSignatureBundle(signatureStampSetting),
+  ]);
 
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' }) as JsPdfWithTable;
+  const doc = new jsPDF({
+    orientation: 'landscape',
+    unit: 'mm',
+    format: resolvePdfPaperFormat(paperSize, signatureStampSetting),
+  }) as JsPdfWithTable;
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const marginX = 14;
@@ -416,12 +523,14 @@ export async function generateRekapPdf(options: {
     // Left signature column (Principal)
     doc.text('Mengetahui,', leftCenterX, finalY, { align: 'center' });
     doc.text('Principal', leftCenterX, finalY + 4.8, { align: 'center' });
+    drawPdfSignatureSlot(doc, sigBundle, 'principal', leftCenterX, finalY + 14.2, true);
     drawCenteredTextWithUnderline(doc, school.principalName, leftCenterX, finalY + 24);
     doc.text(school.principalNbm, leftCenterX, finalY + 28.8, { align: 'center' });
 
     // Center signature column (National Curriculum Manager - Supervisor)
     doc.text('Supervisor,', midCenterX, finalY, { align: 'center' });
     doc.text('National Curriculum Manager', midCenterX, finalY + 4.8, { align: 'center' });
+    drawPdfSignatureSlot(doc, sigBundle, 'curriculumManager', midCenterX, finalY + 14.2, false);
     drawCenteredTextWithUnderline(doc, resolvedSupervisorName, midCenterX, finalY + 24);
     if (resolvedSupervisorNbm) {
       doc.text(resolvedSupervisorNbm, midCenterX, finalY + 28.8, { align: 'center' });
@@ -439,6 +548,7 @@ export async function generateRekapPdf(options: {
     // Left signature column (Principal)
     doc.text('Mengetahui,', leftCenterX, finalY, { align: 'center' });
     doc.text('Principal', leftCenterX, finalY + 4.8, { align: 'center' });
+    drawPdfSignatureSlot(doc, sigBundle, 'principal', leftCenterX, finalY + 14.2, true);
     drawCenteredTextWithUnderline(doc, school.principalName, leftCenterX, finalY + 24);
     doc.text(school.principalNbm, leftCenterX, finalY + 28.8, { align: 'center' });
 
@@ -465,6 +575,8 @@ export async function generateRekapPdf(options: {
 export async function generateStudentRaporPdf(options: {
   rows: EnrollmentAssessment[];
   schoolSetting: SchoolSetting | null;
+  signatureStampSetting?: SignatureStampSetting | null;
+  paperSize?: ReportPaperSize;
   period: AcademicPeriod;
   curriculumFormat: CurriculumType;
   signerName?: string;
@@ -472,22 +584,29 @@ export async function generateStudentRaporPdf(options: {
   supervisorName?: string;
   supervisorNip?: string;
   students?: Student[];
+  classLabel?: string;
   filenamePrefix?: string;
   extracurriculars?: Extracurricular[];
 }): Promise<void> {
   const {
     rows,
     schoolSetting,
+    signatureStampSetting = null,
+    paperSize,
     period,
     supervisorName,
     supervisorNip,
     students = [],
+    classLabel,
     filenamePrefix,
   } = options;
   if (rows.length === 0) return;
 
   const school = getSchoolHeaderSummary(schoolSetting);
-  const sealPng = await getSchoolSealPngDataUrl();
+  const [sealPng, sigBundle] = await Promise.all([
+    getSchoolSealPngDataUrl(),
+    resolvePdfSignatureBundle(signatureStampSetting),
+  ]);
 
   const studentById = new Map<string, Student>();
   const studentByNis = new Map<string, Student>();
@@ -528,11 +647,14 @@ export async function generateStudentRaporPdf(options: {
     a.studentName.localeCompare(b.studentName, 'id')
   );
 
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }) as JsPdfWithTable;
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: resolvePdfPaperFormat(paperSize, signatureStampSetting),
+  }) as JsPdfWithTable;
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const frameMargin = 11.5;
-  const contentMarginX = 19.5;
+  const contentMarginX = 14.5;
   const contentWidth = pageWidth - contentMarginX * 2;
   const centerX = pageWidth / 2;
 
@@ -557,23 +679,10 @@ export async function generateStudentRaporPdf(options: {
         : 'NBM. 1310 4421';
   const resolvedManagerNbm = formatOptionalNbm(rawManagerNbm);
 
-  const drawOuterFrame = () => {
-    doc.setDrawColor(0, 0, 0);
-    doc.setLineWidth(0.45);
-    doc.rect(
-      frameMargin,
-      frameMargin,
-      pageWidth - frameMargin * 2,
-      pageHeight - frameMargin * 2
-    );
-  };
-
   studentsList.forEach((student, studentIdx) => {
     if (studentIdx > 0) {
       doc.addPage();
     }
-
-    drawOuterFrame();
 
     // Centered Header Block
     doc.setTextColor(0, 0, 0);
@@ -625,15 +734,15 @@ export async function generateStudentRaporPdf(options: {
     doc.setTextColor(0, 0, 0);
 
     const leftLabelX = contentMarginX;
-    const leftValueX = contentMarginX + 49;
+    const leftValueX = contentMarginX + 48;
     doc.text('Student ID Number', leftLabelX, metaY);
     doc.text(`: ${student.studentNis || '-'}`, leftValueX, metaY);
 
     doc.text('National Student ID Number', leftLabelX, metaY + 4.8);
     doc.text(`: ${student.studentNisn || '-'}`, leftValueX, metaY + 4.8);
 
-    const rightLabelX = contentMarginX + 84;
-    const rightValueX = rightLabelX + 28;
+    const rightLabelX = contentMarginX + 109;
+    const rightValueX = rightLabelX + 27;
     doc.text('Grade/ Semester', rightLabelX, metaY);
     doc.text(`: ${student.studentClass || '-'}/ ${period.semester}`, rightValueX, metaY);
 
@@ -651,7 +760,6 @@ export async function generateStudentRaporPdf(options: {
     const minCellHeight =
       student.items.length <= 2 ? 31 : student.items.length === 3 ? 22 : 14;
 
-    const firstStudentPage = doc.getNumberOfPages();
     autoTable(doc, {
       startY: metaY + 8.5,
       head,
@@ -664,59 +772,54 @@ export async function generateStudentRaporPdf(options: {
         cellPadding: { top: 2.2, right: 2.4, bottom: 3.5, left: 2.2 },
         textColor: [0, 0, 0],
         fillColor: [255, 255, 255],
-        lineColor: [0, 0, 0],
-        lineWidth: 0.32,
+        lineColor: [191, 200, 212],
+        lineWidth: 0.25,
         valign: 'top',
         minCellHeight,
       },
       headStyles: {
-        fillColor: [255, 255, 255],
+        fillColor: [221, 227, 234],
         textColor: [0, 0, 0],
         font: 'times',
         fontStyle: 'bold',
         fontSize: 9.5,
         halign: 'center',
         valign: 'middle',
-        lineColor: [0, 0, 0],
-        lineWidth: 0.32,
+        lineColor: [191, 200, 212],
+        lineWidth: 0.25,
         minCellHeight: 8.5,
         cellPadding: { top: 2.2, right: 2.2, bottom: 2.2, left: 2.2 },
       },
       columnStyles: {
-        0: { halign: 'left', cellWidth: 42 },
-        1: { halign: 'left', cellWidth: 33 },
-        2: { halign: 'left', cellWidth: contentWidth - 75 },
+        0: { halign: 'left', cellWidth: 49 },
+        1: { halign: 'left', cellWidth: 31 },
+        2: { halign: 'left', cellWidth: contentWidth - 80 },
       },
       margin: {
-        top: frameMargin + 8,
+        top: 16,
         left: contentMarginX,
         right: contentMarginX,
-        bottom: frameMargin + 10,
-      },
-      didDrawPage: (hookData) => {
-        if (hookData.pageNumber > firstStudentPage) {
-          drawOuterFrame();
-        }
+        bottom: 16,
       },
     });
 
     let sigY = (doc.lastAutoTable?.finalY ?? 176) + 10;
-    if (sigY + 34 > pageHeight - frameMargin - 6) {
+    if (sigY + 34 > pageHeight - 14) {
       doc.addPage();
-      drawOuterFrame();
-      sigY = frameMargin + 18;
+      sigY = 24;
     }
 
-    const leftSigCenterX = contentMarginX + contentWidth * 0.245;
-    const rightSigCenterX = contentMarginX + contentWidth * 0.74;
+    const leftSigCenterX = contentMarginX + contentWidth * 0.23;
+    const rightSigCenterX = contentMarginX + contentWidth * 0.75;
 
     doc.setFont('times', 'normal');
     doc.setFontSize(9.5);
     doc.setTextColor(0, 0, 0);
     doc.setDrawColor(0, 0, 0);
 
-    // Left column (Principal)
+    // Left column (Principal + Optional Digital Stamp)
     doc.text('Principal', leftSigCenterX, sigY + 4.8, { align: 'center' });
+    drawPdfSignatureSlot(doc, sigBundle, 'principal', leftSigCenterX, sigY + 14.5, true);
     doc.setFont('times', 'bold');
     drawCenteredTextWithUnderline(doc, school.principalName, leftSigCenterX, sigY + 25.5, 0.3);
     doc.setFont('times', 'normal');
@@ -725,6 +828,14 @@ export async function generateStudentRaporPdf(options: {
     // Right column (City, Date + National Curriculum Manager)
     doc.text(`${reportCity}, ${reportDate}`, rightSigCenterX, sigY, { align: 'center' });
     doc.text('National Curriculum Manager', rightSigCenterX, sigY + 4.8, { align: 'center' });
+    drawPdfSignatureSlot(
+      doc,
+      sigBundle,
+      'curriculumManager',
+      rightSigCenterX,
+      sigY + 14.5,
+      false
+    );
     doc.setFont('times', 'bold');
     drawCenteredTextWithUnderline(doc, resolvedManagerName, rightSigCenterX, sigY + 25.5, 0.3);
     doc.setFont('times', 'normal');
@@ -734,8 +845,12 @@ export async function generateStudentRaporPdf(options: {
   });
 
   const safeDate = new Date().toISOString().slice(0, 10);
-  const singleStudentSlug =
-    studentsList.length === 1
+  const cleanClassSlug = classLabel
+    ? `kelas_${classLabel.trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_-]/g, '')}`
+    : '';
+  const singleStudentSlug = cleanClassSlug
+    ? cleanClassSlug
+    : studentsList.length === 1
       ? studentsList[0].studentNis.replace(/[^a-zA-Z0-9_-]/g, '')
       : 'semua_siswa';
   doc.save(`${filenamePrefix || 'rapor_ekskul'}_${singleStudentSlug}_${period.year}_${safeDate}.pdf`);
@@ -750,25 +865,34 @@ export async function generateKokurikulerRaporPdf(options: {
   assessments: KokurikulerAssessment[];
   projects: KokurikulerProject[];
   schoolSetting: SchoolSetting | null;
+  signatureStampSetting?: SignatureStampSetting | null;
+  paperSize?: ReportPaperSize;
   period: AcademicPeriod;
   signerName?: string;
   signerNip?: string;
+  classLabel?: string;
   filenamePrefix?: string;
 }): Promise<void> {
   const {
     assessments,
     projects,
     schoolSetting,
+    signatureStampSetting = null,
+    paperSize,
     period,
     signerName,
     signerNip,
+    classLabel,
     filenamePrefix,
   } = options;
   if (assessments.length === 0) return;
 
   const projectMap = new Map(projects.map((p) => [p.id, p]));
   const school = getSchoolHeaderSummary(schoolSetting);
-  const sealPng = await getSchoolSealPngDataUrl();
+  const [sealPng, sigBundle] = await Promise.all([
+    getSchoolSealPngDataUrl(),
+    resolvePdfSignatureBundle(signatureStampSetting),
+  ]);
 
   const grouped = new Map<
     string,
@@ -800,7 +924,11 @@ export async function generateKokurikulerRaporPdf(options: {
     a.studentName.localeCompare(b.studentName, 'id')
   );
 
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }) as JsPdfWithTable;
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: resolvePdfPaperFormat(paperSize, signatureStampSetting),
+  }) as JsPdfWithTable;
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const marginX = 14;
@@ -988,6 +1116,7 @@ export async function generateKokurikulerRaporPdf(options: {
 
     doc.text('Mengetahui,', leftCenterX, sigY, { align: 'center' });
     doc.text('Principal', leftCenterX, sigY + 4.8, { align: 'center' });
+    drawPdfSignatureSlot(doc, sigBundle, 'principal', leftCenterX, sigY + 13.8, true);
     drawCenteredTextWithUnderline(doc, school.principalName, leftCenterX, sigY + 23);
     doc.text(school.principalNbm, leftCenterX, sigY + 27.8, { align: 'center' });
 
@@ -1008,8 +1137,12 @@ export async function generateKokurikulerRaporPdf(options: {
   });
 
   const safeDate = new Date().toISOString().slice(0, 10);
-  const slug =
-    studentsList.length === 1
+  const cleanClassSlug = classLabel
+    ? `kelas_${classLabel.trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_-]/g, '')}`
+    : '';
+  const slug = cleanClassSlug
+    ? cleanClassSlug
+    : studentsList.length === 1
       ? studentsList[0].studentNis.replace(/[^a-zA-Z0-9_-]/g, '')
       : 'semua_siswa';
   doc.save(`${filenamePrefix || 'rapor_kokurikuler'}_${slug}_${period.year}_${safeDate}.pdf`);
@@ -1019,17 +1152,35 @@ export async function generateKokurikulerRekapPdf(options: {
   assessments: KokurikulerAssessment[];
   project: KokurikulerProject | null;
   schoolSetting: SchoolSetting | null;
+  signatureStampSetting?: SignatureStampSetting | null;
+  paperSize?: ReportPaperSize;
   period: AcademicPeriod;
   signerName?: string;
   signerNip?: string;
 }): Promise<void> {
-  const { assessments, project, schoolSetting, period, signerName, signerNip } = options;
+  const {
+    assessments,
+    project,
+    schoolSetting,
+    signatureStampSetting = null,
+    paperSize,
+    period,
+    signerName,
+    signerNip,
+  } = options;
   if (assessments.length === 0) return;
 
   const school = getSchoolHeaderSummary(schoolSetting);
-  const sealPng = await getSchoolSealPngDataUrl();
+  const [sealPng, sigBundle] = await Promise.all([
+    getSchoolSealPngDataUrl(),
+    resolvePdfSignatureBundle(signatureStampSetting),
+  ]);
 
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' }) as JsPdfWithTable;
+  const doc = new jsPDF({
+    orientation: 'landscape',
+    unit: 'mm',
+    format: resolvePdfPaperFormat(paperSize, signatureStampSetting),
+  }) as JsPdfWithTable;
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const marginX = 14;
@@ -1152,11 +1303,13 @@ export async function generateKokurikulerRekapPdf(options: {
 
   doc.text('Mengetahui,', leftCenterX, finalY, { align: 'center' });
   doc.text('Principal', leftCenterX, finalY + 4.8, { align: 'center' });
+  drawPdfSignatureSlot(doc, sigBundle, 'principal', leftCenterX, finalY + 14.2, true);
   drawCenteredTextWithUnderline(doc, school.principalName, leftCenterX, finalY + 24);
   doc.text(school.principalNbm, leftCenterX, finalY + 28.8, { align: 'center' });
 
   doc.text('Supervisor,', midCenterX, finalY, { align: 'center' });
   doc.text('National Curriculum Manager', midCenterX, finalY + 4.8, { align: 'center' });
+  drawPdfSignatureSlot(doc, sigBundle, 'curriculumManager', midCenterX, finalY + 14.2, false);
   drawCenteredTextWithUnderline(doc, resolvedSupervisorName, midCenterX, finalY + 24);
   if (resolvedSupervisorNbm) {
     doc.text(resolvedSupervisorNbm, midCenterX, finalY + 28.8, { align: 'center' });

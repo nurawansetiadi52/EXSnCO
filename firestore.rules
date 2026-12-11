@@ -174,6 +174,58 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidImageAssetConfig(asset) {
+      return asset is map
+        && asset.keys().hasAll([
+          'sourceDataUrl', 'removeWhiteSensitivity', 'autoCrop',
+          'scale', 'offsetX', 'offsetY', 'opacity'
+        ])
+        && asset.keys().hasOnly([
+          'sourceDataUrl', 'removeWhiteSensitivity', 'autoCrop',
+          'scale', 'offsetX', 'offsetY', 'opacity'
+        ])
+        && asset.sourceDataUrl is string
+        && asset.sourceDataUrl.size() <= 260000
+        && (
+          asset.sourceDataUrl == '' ||
+          asset.sourceDataUrl.matches('^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$')
+        )
+        && asset.removeWhiteSensitivity is number
+        && asset.removeWhiteSensitivity >= 0
+        && asset.removeWhiteSensitivity <= 100
+        && asset.autoCrop is bool
+        && asset.scale is number
+        && asset.scale >= 40
+        && asset.scale <= 200
+        && asset.offsetX is number
+        && asset.offsetX >= -45
+        && asset.offsetX <= 45
+        && asset.offsetY is number
+        && asset.offsetY >= -45
+        && asset.offsetY <= 45
+        && asset.opacity is number
+        && asset.opacity >= 10
+        && asset.opacity <= 100;
+    }
+
+    function isValidSignatureStampSetting(data) {
+      return data.keys().hasAll([
+          'mode', 'paperSize', 'principalSignature',
+          'curriculumManagerSignature', 'schoolStamp', 'updatedByUid', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'mode', 'paperSize', 'principalSignature',
+          'curriculumManagerSignature', 'schoolStamp', 'updatedByUid', 'updatedAt'
+        ])
+        && data.mode in ['manual', 'digital']
+        && data.paperSize in ['A4', 'F4']
+        && isValidImageAssetConfig(data.principalSignature)
+        && isValidImageAssetConfig(data.curriculumManagerSignature)
+        && isValidImageAssetConfig(data.schoolStamp)
+        && isValidId(data.updatedByUid)
+        && data.updatedAt is timestamp;
+    }
+
     function isValidAcademicPeriod(data) {
       return data.keys().hasAll(['name', 'year', 'semester', 'isActive', 'attendanceWeight', 'practiceWeight', 'attitudeWeight', 'createdByUid', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['name', 'year', 'semester', 'isActive', 'attendanceWeight', 'practiceWeight', 'attitudeWeight', 'createdByUid', 'createdAt', 'updatedAt'])
@@ -478,22 +530,44 @@ service cloud.firestore {
     match /settings/{settingId} {
       allow get: if isValidId(settingId) && isVerifiedSignedIn();
       allow list: if isAdmin() || isApprovedStaff();
-      allow create: if isAdmin()
-        && isValidId(settingId)
-        && isValidSchoolSetting(incoming())
+      allow create: if isValidId(settingId)
+        && (
+          (
+            settingId == 'signature_stamp'
+            && (isAdmin() || isExtracurricularDivision())
+            && isValidSignatureStampSetting(incoming())
+          ) || (
+            settingId != 'signature_stamp'
+            && isAdmin()
+            && isValidSchoolSetting(incoming())
+          )
+        )
         && incoming().updatedByUid == request.auth.uid
         && incoming().updatedAt == request.time;
-      allow update: if isAdmin()
-        && isValidId(settingId)
-        && isValidSchoolSetting(incoming())
+      allow update: if isValidId(settingId)
+        && (
+          (
+            settingId == 'signature_stamp'
+            && (isAdmin() || isExtracurricularDivision())
+            && isValidSignatureStampSetting(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'mode', 'paperSize', 'principalSignature', 'curriculumManagerSignature',
+              'schoolStamp', 'updatedByUid', 'updatedAt'
+            ])
+          ) || (
+            settingId != 'signature_stamp'
+            && isAdmin()
+            && isValidSchoolSetting(incoming())
+            && (incoming().seeded == existing().seeded || incoming().seeded == true || isSuperAdmin())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'schoolName', 'npsn', 'principalName', 'principalNbm',
+              'coordinatorName', 'coordinatorNbm', 'curriculumManagerName', 'curriculumManagerNbm',
+              'address', 'phone', 'email', 'website', 'seeded', 'updatedByUid', 'updatedAt'
+            ])
+          )
+        )
         && incoming().updatedByUid == request.auth.uid
-        && incoming().updatedAt == request.time
-        && (incoming().seeded == existing().seeded || incoming().seeded == true || isSuperAdmin())
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'schoolName', 'npsn', 'principalName', 'principalNbm',
-          'coordinatorName', 'coordinatorNbm', 'curriculumManagerName', 'curriculumManagerNbm',
-          'address', 'phone', 'email', 'website', 'seeded', 'updatedByUid', 'updatedAt'
-        ]);
+        && incoming().updatedAt == request.time;
       allow delete: if false;
     }
 

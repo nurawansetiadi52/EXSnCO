@@ -170,11 +170,21 @@ export function canAccessTab(
         role === 'extracurricular_division' ||
         role === 'national_curriculum_manager'
       );
+    case 'signature_stamp':
+      return (
+        isAdminRole(role) ||
+        role === 'extracurricular_division' ||
+        role === 'national_curriculum_manager'
+      );
     case 'reset_data':
       return isSuperAdmin(role);
     default:
       return false;
   }
+}
+
+export function canEditSignatureStamp(role: UserRole): boolean {
+  return isAdminRole(role) || role === 'extracurricular_division';
 }
 
 export function canAccessSettingsAccessTab(role: UserRole): boolean {

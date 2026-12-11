@@ -252,6 +252,31 @@ export type KokurikulerSubTab = 'projects' | 'grading' | 'reports' | 'kpi';
 
 export type ReportsSubTab = 'recap' | 'kpi';
 
+export type SignatureMode = 'manual' | 'digital';
+
+export type ReportPaperSize = 'A4' | 'F4';
+
+export interface SignatureImageAssetConfig {
+  sourceDataUrl: string;
+  removeWhiteSensitivity: number;
+  autoCrop: boolean;
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+  opacity: number;
+}
+
+export interface SignatureStampSetting {
+  id: string;
+  mode: SignatureMode;
+  paperSize: ReportPaperSize;
+  principalSignature: SignatureImageAssetConfig;
+  curriculumManagerSignature: SignatureImageAssetConfig;
+  schoolStamp: SignatureImageAssetConfig;
+  updatedByUid: string;
+  updatedAt?: unknown;
+}
+
 export type ActiveTab =
   | 'dashboard'
   | 'academic'
@@ -260,6 +285,7 @@ export type ActiveTab =
   | 'attendance'
   | 'grading'
   | 'reports'
+  | 'signature_stamp'
   | 'student_portal'
   | 'settings'
   | 'reset_data';

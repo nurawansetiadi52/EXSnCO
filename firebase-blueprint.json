@@ -94,6 +94,36 @@
       },
       "required": ["schoolName", "npsn", "principalName", "address", "phone", "email", "website", "seeded", "updatedByUid", "updatedAt"]
     },
+    "SignatureImageAssetConfig": {
+      "title": "SignatureImageAssetConfig",
+      "description": "Konfigurasi aset gambar tanda tangan atau stempel sekolah (data URL terkompresi, sensitivitas hapus latar putih, pangkas otomatis, ukuran, posisi geser, dan transparansi).",
+      "type": "object",
+      "properties": {
+        "sourceDataUrl": { "type": "string", "maxLength": 260000 },
+        "removeWhiteSensitivity": { "type": "number" },
+        "autoCrop": { "type": "boolean" },
+        "scale": { "type": "number" },
+        "offsetX": { "type": "number" },
+        "offsetY": { "type": "number" },
+        "opacity": { "type": "number" }
+      },
+      "required": ["sourceDataUrl", "removeWhiteSensitivity", "autoCrop", "scale", "offsetX", "offsetY", "opacity"]
+    },
+    "SignatureStampSetting": {
+      "title": "SignatureStampSetting",
+      "description": "Pengaturan mode tanda tangan rapor (Manual/Digital), ukuran kertas default (A4/F4), serta gambar TTD Kepala Sekolah, National Curriculum Manager, dan Stempel Sekolah.",
+      "type": "object",
+      "properties": {
+        "mode": { "type": "string", "enum": ["manual", "digital"] },
+        "paperSize": { "type": "string", "enum": ["A4", "F4"] },
+        "principalSignature": { "$ref": "#/entities/SignatureImageAssetConfig" },
+        "curriculumManagerSignature": { "$ref": "#/entities/SignatureImageAssetConfig" },
+        "schoolStamp": { "$ref": "#/entities/SignatureImageAssetConfig" },
+        "updatedByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["mode", "paperSize", "principalSignature", "curriculumManagerSignature", "schoolStamp", "updatedByUid", "updatedAt"]
+    },
     "AcademicPeriod": {
       "title": "AcademicPeriod",
       "description": "Tahun ajaran, semester aktif, dan bobot rubrik penilaian ekstrakurikuler.",
@@ -342,7 +372,7 @@
     },
     "/settings/{settingId}": {
       "schema": { "$ref": "#/entities/SchoolSetting" },
-      "description": "Pengaturan identitas sekolah dan penanda inisialisasi data."
+      "description": "Pengaturan identitas sekolah (settings/school_profile) serta konfigurasi TTD & Cap Sekolah (settings/signature_stamp)."
     },
     "/academicPeriods/{periodId}": {
       "schema": { "$ref": "#/entities/AcademicPeriod" },

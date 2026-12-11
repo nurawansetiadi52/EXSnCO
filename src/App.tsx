@@ -29,6 +29,9 @@ const ResetTrialDataView = lazy(() =>
 const SettingsView = lazy(() =>
   import('./pages/SettingsView').then((m) => ({ default: m.SettingsView }))
 );
+const SignatureStampView = lazy(() =>
+  import('./pages/SignatureStampView').then((m) => ({ default: m.SignatureStampView }))
+);
 const StudentPortalView = lazy(() =>
   import('./pages/StudentPortalView').then((m) => ({ default: m.StudentPortalView }))
 );
@@ -45,6 +48,7 @@ import {
   fetchExtracurriculars,
   fetchKokurikulerProjects,
   fetchSchoolSetting,
+  fetchSignatureStampSetting,
   fetchStudentById,
   fetchStudents,
   fetchSubjects,
@@ -73,6 +77,7 @@ import {
   RolePreviewConfig,
   SchoolClass,
   SchoolSetting,
+  SignatureStampSetting,
   Student,
   Subject,
   TeacherAssignment,
@@ -113,6 +118,9 @@ function AppShell() {
 
   const [loadingData, setLoadingData] = useState(false);
   const [schoolSetting, setSchoolSetting] = useState<SchoolSetting | null>(null);
+  const [signatureStampSetting, setSignatureStampSetting] = useState<SignatureStampSetting | null>(
+    null
+  );
   const [periods, setPeriods] = useState<AcademicPeriod[]>([]);
   const [classes, setClasses] = useState<SchoolClass[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -154,6 +162,7 @@ function AppShell() {
       if (profile.role === 'siswa') {
         const [
           setting,
+          sigSetting,
           periodList,
           ekskulList,
           enrollmentList,
@@ -162,6 +171,7 @@ function AppShell() {
           kokurikulerAssessmentList,
         ] = await Promise.all([
           fetchSchoolSetting(),
+          fetchSignatureStampSetting(),
           fetchAcademicPeriods(false),
           fetchExtracurriculars(profile.uid, profile.email, profile.role, false),
           fetchAllAccessibleEnrollments(profile.uid, profile.role, false, profile.studentId),
@@ -175,6 +185,7 @@ function AppShell() {
           ),
         ]);
         setSchoolSetting(setting);
+        setSignatureStampSetting(sigSetting);
         setPeriods(periodList);
         setExtracurriculars(ekskulList);
         setEnrollments(enrollmentList);
@@ -191,6 +202,7 @@ function AppShell() {
 
       const [
         setting,
+        sigSetting,
         periodList,
         classList,
         subjectList,
@@ -202,6 +214,7 @@ function AppShell() {
         kokurikulerAssessmentList,
       ] = await Promise.all([
         fetchSchoolSetting(),
+        fetchSignatureStampSetting(),
         fetchAcademicPeriods(isAdmin || profile.isApprovedStaff),
         fetchClasses(profile.uid, isAdmin, profile.isApprovedStaff),
         fetchSubjects(profile.uid, isAdmin, profile.isApprovedStaff),
@@ -228,6 +241,7 @@ function AppShell() {
       ]);
 
       setSchoolSetting(setting);
+      setSignatureStampSetting(sigSetting);
       setPeriods(periodList);
       setClasses(classList);
       setSubjects(subjectList);
@@ -482,6 +496,7 @@ function AppShell() {
     setSubjects([]);
     setTeacherAssignments([]);
     setLinkedStudent(null);
+    setSignatureStampSetting(null);
     setActiveTab('dashboard');
     setKokurikulerSubTab('grading');
   };
@@ -558,6 +573,11 @@ function AppShell() {
     await loadWorkspaceData(userProfile);
   };
 
+  const handleRefreshSignatureSetting = async () => {
+    const nextSetting = await fetchSignatureStampSetting();
+    setSignatureStampSetting(nextSetting);
+  };
+
   const handleRefreshEnrollments = async () => {
     if (!userProfile) return;
     const list = await fetchAllAccessibleEnrollments(
@@ -593,8 +613,8 @@ function AppShell() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F1F6F4] dark:bg-[#0F1F28]">
-        <div className="sneat-card rounded-[12px] px-6 py-4 text-sm font-medium text-[#172B36] dark:text-[#D9E8E2]">
+      <div className="min-h-screen flex items-center justify-center bg-[#F8F7FA] dark:bg-[#25293C]">
+        <div className="vuexy-card rounded-[10px] px-6 py-4 text-sm font-medium text-[#2F2B3D] dark:text-[#E1DEF5]">
           Memuat SIP-EXSnCO — Sistem Informasi Penilaian Ekstrakurikuler Dan Kokurikuler...
         </div>
       </div>
@@ -686,6 +706,7 @@ function AppShell() {
             <KokurikulerView
               user={effectiveUser}
               schoolSetting={schoolSetting}
+              signatureStampSetting={signatureStampSetting}
               periods={periods}
               activePeriod={activePeriod}
               classes={classes}
@@ -833,6 +854,7 @@ function AppShell() {
             <ReportsView
               user={effectiveUser}
               schoolSetting={schoolSetting}
+              signatureStampSetting={signatureStampSetting}
               periods={periods}
               activePeriod={activePeriod}
               extracurriculars={extracurriculars}
@@ -850,11 +872,26 @@ function AppShell() {
             />
           )}
 
+          {activeTab === 'signature_stamp' &&
+            canAccessTab(effectiveUser.role, 'signature_stamp') && (
+              <SignatureStampView
+                user={effectiveUser}
+                schoolSetting={schoolSetting}
+                signatureStampSetting={signatureStampSetting}
+                activePeriod={activePeriod}
+                staffUsers={staffUsers}
+                onRefreshSignatureSetting={handleRefreshSignatureSetting}
+                onNavigate={handleSelectTab}
+                onNotify={notify}
+              />
+            )}
+
           {(activeTab === 'student_portal' || effectiveUser.role === 'siswa') &&
             canAccessTab(effectiveUser.role, 'student_portal') && (
               <StudentPortalView
                 user={effectiveUser}
                 schoolSetting={schoolSetting}
+                signatureStampSetting={signatureStampSetting}
                 activePeriod={activePeriod}
                 linkedStudent={previewTargetStudent}
                 enrollments={
@@ -934,7 +971,7 @@ function AppShell() {
       {toast && (
         <div
           role="status"
-          className="no-print fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-[10px] bg-[#114C5A] text-[#F1F6F4] dark:bg-[#FFC801] dark:text-[#172B36] text-sm font-semibold shadow-lg max-w-sm border border-[#FFC801]/40 dark:border-[#172B36]/20"
+          className="no-print fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-[10px] bg-[#2F2B3D] text-white dark:bg-[#7367F0] dark:text-white text-sm font-semibold shadow-lg max-w-sm border border-[#7367F0]/35"
         >
           {toast}
         </div>

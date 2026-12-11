@@ -45,6 +45,7 @@ import {
   KokurikulerScale,
   SchoolClass,
   SchoolSetting,
+  SignatureStampSetting,
   Student,
   Subject,
   TeacherAssignment,
@@ -61,6 +62,14 @@ import {
   sanitizeIndicatorScores,
   sanitizeText,
 } from '../utils/grading';
+import {
+  DEFAULT_MANAGER_SIGNATURE_ASSET,
+  DEFAULT_PRINCIPAL_SIGNATURE_ASSET,
+  DEFAULT_SCHOOL_STAMP_ASSET,
+  normalizeReportPaperSize,
+  normalizeSignatureMode,
+  sanitizeImageAssetConfig,
+} from '../utils/signatureImage';
 import {
   classMatchesPhase,
   computeKokurikulerSummaryPredicate,
@@ -214,6 +223,62 @@ export async function saveSchoolSetting(
       email: sanitizeText(payload.email || '', 120),
       website: sanitizeText(payload.website || '', 120),
       seeded: payload.seeded,
+      updatedByUid: uid,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function fetchSignatureStampSetting(): Promise<SignatureStampSetting | null> {
+  const path = 'settings/signature_stamp';
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'signature_stamp'));
+    if (!snap.exists()) return null;
+    const raw = snap.data() as Partial<SignatureStampSetting>;
+    return {
+      id: snap.id,
+      mode: normalizeSignatureMode(raw.mode),
+      paperSize: normalizeReportPaperSize(raw.paperSize),
+      principalSignature: sanitizeImageAssetConfig(
+        raw.principalSignature,
+        DEFAULT_PRINCIPAL_SIGNATURE_ASSET
+      ),
+      curriculumManagerSignature: sanitizeImageAssetConfig(
+        raw.curriculumManagerSignature,
+        DEFAULT_MANAGER_SIGNATURE_ASSET
+      ),
+      schoolStamp: sanitizeImageAssetConfig(raw.schoolStamp, DEFAULT_SCHOOL_STAMP_ASSET),
+      updatedByUid: typeof raw.updatedByUid === 'string' ? raw.updatedByUid : '',
+      updatedAt: raw.updatedAt,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function saveSignatureStampSetting(
+  uid: string,
+  payload: Pick<
+    SignatureStampSetting,
+    'mode' | 'paperSize' | 'principalSignature' | 'curriculumManagerSignature' | 'schoolStamp'
+  >
+): Promise<void> {
+  const path = 'settings/signature_stamp';
+  try {
+    await setDoc(doc(db, 'settings', 'signature_stamp'), {
+      mode: normalizeSignatureMode(payload.mode),
+      paperSize: normalizeReportPaperSize(payload.paperSize),
+      principalSignature: sanitizeImageAssetConfig(
+        payload.principalSignature,
+        DEFAULT_PRINCIPAL_SIGNATURE_ASSET
+      ),
+      curriculumManagerSignature: sanitizeImageAssetConfig(
+        payload.curriculumManagerSignature,
+        DEFAULT_MANAGER_SIGNATURE_ASSET
+      ),
+      schoolStamp: sanitizeImageAssetConfig(payload.schoolStamp, DEFAULT_SCHOOL_STAMP_ASSET),
       updatedByUid: uid,
       updatedAt: serverTimestamp(),
     });
