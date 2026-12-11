@@ -66,23 +66,42 @@ export async function getSchoolSealPngDataUrl(): Promise<string | null> {
   });
 }
 
+const INDONESIAN_MONTHS = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+export function formatIndonesianDate(date: Date): string {
+  return `${date.getDate()} ${INDONESIAN_MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+export function extractReportCity(address?: string): string {
+  const clean = (address || '').trim();
+  if (!clean) return 'Wonosobo';
+  const kabMatch = clean.match(/(?:Kab\.?|Kabupaten|Kota)\s+([A-Za-zÀ-ÿ\s]+?)(?=,|\s+Prov\.?|$)/i);
+  if (kabMatch?.[1]?.trim()) {
+    return kabMatch[1].trim();
+  }
+  const kecMatch = clean.match(/Kec\.?\s+([A-Za-zÀ-ÿ\s]+?)(?=,|$)/i);
+  if (kecMatch?.[1]?.trim()) {
+    return kecMatch[1].trim();
+  }
+  return 'Wonosobo';
+}
+
 export function formatIndonesianWeekdayDate(date: Date): string {
   const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-  const months = [
-    'Januari',
-    'Februari',
-    'Maret',
-    'April',
-    'Mei',
-    'Juni',
-    'Juli',
-    'Agustus',
-    'September',
-    'Oktober',
-    'November',
-    'Desember',
-  ];
-  return `${days[date.getDay()]}, ${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
+  return `${days[date.getDay()]}, ${formatIndonesianDate(date)}`;
 }
 
 export function formatOptionalNbm(nip?: string): string {

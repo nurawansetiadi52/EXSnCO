@@ -90,13 +90,13 @@ export function getPredicateFromScore(finalScore: number): GradePredicate {
 export function getPredicateLabel(predicate: GradePredicate): string {
   switch (predicate) {
     case 'A':
-      return 'Sangat Baik';
+      return 'Sangat Berkembang';
     case 'B':
-      return 'Baik';
+      return 'Berkembang';
     case 'C':
-      return 'Cukup';
+      return 'Cukup Berkembang';
     case 'D':
-      return 'Kurang';
+      return 'Mulai Berkembang';
     default:
       return 'Belum Dinilai';
   }
@@ -129,20 +129,20 @@ export function generateNarrativeDescription(
   switch (predicate) {
     case 'A':
       return highlightText
-        ? `${cleanName} menunjukkan penguasaan yang sangat baik pada indikator ${highlightText} dalam kegiatan ekstrakurikuler ${cleanEkskul}.`
-        : `${cleanName} menunjukkan penguasaan materi, kedisiplinan, dan keaktifan yang sangat baik dalam kegiatan ekstrakurikuler ${cleanEkskul}.`;
+        ? `${cleanName} menunjukkan capaian yang sangat berkembang pada indikator ${highlightText} dalam kegiatan ekstrakurikuler ${cleanEkskul}.`
+        : `${cleanName} menunjukkan penguasaan materi, kedisiplinan, dan keaktifan yang sangat berkembang dalam kegiatan ekstrakurikuler ${cleanEkskul}.`;
     case 'B':
       return highlightText
-        ? `${cleanName} aktif mengikuti kegiatan ekstrakurikuler ${cleanEkskul} dengan capaian yang baik pada indikator ${highlightText}.`
-        : `${cleanName} aktif mengikuti kegiatan ekstrakurikuler ${cleanEkskul} dengan capaian keterampilan dan kerja sama tim yang baik.`;
+        ? `${cleanName} aktif mengikuti kegiatan ekstrakurikuler ${cleanEkskul} dengan capaian yang berkembang pada indikator ${highlightText}.`
+        : `${cleanName} aktif mengikuti kegiatan ekstrakurikuler ${cleanEkskul} dengan keterampilan dan kerja sama tim yang berkembang baik.`;
     case 'C':
       return highlightText
-        ? `${cleanName} cukup mampu mengikuti kegiatan ekstrakurikuler ${cleanEkskul} (${highlightText}) serta perlu meningkatkan konsistensi latihan.`
-        : `${cleanName} cukup mampu mengikuti kegiatan ekstrakurikuler ${cleanEkskul} serta perlu meningkatkan konsistensi kehadiran dan latihan.`;
+        ? `${cleanName} cukup berkembang dalam mengikuti kegiatan ekstrakurikuler ${cleanEkskul} (${highlightText}) serta perlu meningkatkan konsistensi latihan.`
+        : `${cleanName} cukup berkembang dalam mengikuti kegiatan ekstrakurikuler ${cleanEkskul} serta perlu meningkatkan konsistensi kehadiran dan latihan.`;
     case 'D':
       return highlightText
-        ? `${cleanName} memerlukan bimbingan lebih lanjut pada indikator ${highlightText} dalam kegiatan ekstrakurikuler ${cleanEkskul}.`
-        : `${cleanName} memerlukan bimbingan lebih lanjut dan peningkatan kehadiran dalam kegiatan ekstrakurikuler ${cleanEkskul}.`;
+        ? `${cleanName} mulai berkembang pada indikator ${highlightText} dan memerlukan pendampingan lebih lanjut dalam kegiatan ekstrakurikuler ${cleanEkskul}.`
+        : `${cleanName} mulai berkembang dan memerlukan pendampingan lebih lanjut serta peningkatan kehadiran dalam kegiatan ekstrakurikuler ${cleanEkskul}.`;
     default:
       return '';
   }

@@ -102,10 +102,10 @@ const PREDICATE_PILLS: Array<{
   short: string;
   label: string;
 }> = [
-  { value: 'A', short: 'A', label: 'Sangat Baik' },
-  { value: 'B', short: 'B', label: 'Baik' },
-  { value: 'C', short: 'C', label: 'Cukup' },
-  { value: 'D', short: 'D', label: 'Perlu Bimbingan' },
+  { value: 'A', short: 'A', label: 'Sangat Berkembang' },
+  { value: 'B', short: 'B', label: 'Berkembang' },
+  { value: 'C', short: 'C', label: 'Cukup Berkembang' },
+  { value: 'D', short: 'D', label: 'Mulai Berkembang' },
 ];
 
 export const GradingView: React.FC<GradingViewProps> = ({
@@ -1343,16 +1343,16 @@ export const GradingView: React.FC<GradingViewProps> = ({
         </div>
 
         {/* Main 3 Selectors + Progress Bar Card */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div>
-              <label className="block text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] mb-1">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
+          <div className="xl:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-2.5 min-w-0">
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] mb-1 truncate">
                 Tahun Ajaran / Semester
               </label>
               <select
                 value={currentPeriod.id}
                 onChange={(e) => setSelectedPeriodId(e.target.value)}
-                className="w-full px-2.5 py-1.5 text-sm font-medium rounded-lg sneat-input"
+                className="w-full min-w-0 px-2.5 py-1.5 text-sm font-medium rounded-lg sneat-input"
               >
                 {availablePeriods.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -1362,14 +1362,14 @@ export const GradingView: React.FC<GradingViewProps> = ({
               </select>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] mb-1">
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] mb-1 truncate">
                 Nama Ekstrakurikuler
               </label>
               <select
                 value={selectedEkskulId}
                 onChange={(e) => setSelectedEkskulId(e.target.value)}
-                className="w-full px-2.5 py-1.5 text-sm font-medium rounded-lg sneat-input"
+                className="w-full min-w-0 px-2.5 py-1.5 text-sm font-medium rounded-lg sneat-input"
               >
                 {accessibleExtracurriculars.map((ek) => (
                   <option key={ek.id} value={ek.id}>
@@ -1379,14 +1379,14 @@ export const GradingView: React.FC<GradingViewProps> = ({
               </select>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] mb-1">
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] mb-1 truncate">
                 Rombel / Kelas
               </label>
               <select
                 value={classFilter}
                 onChange={(e) => setClassFilter(e.target.value)}
-                className="w-full px-2.5 py-1.5 text-sm font-medium rounded-lg sneat-input"
+                className="w-full min-w-0 px-2.5 py-1.5 text-sm font-medium rounded-lg sneat-input"
               >
                 <option value="Semua">Semua Kelas ({enrollments.length})</option>
                 {mainClassOptions.map((cls) => (
@@ -1399,8 +1399,8 @@ export const GradingView: React.FC<GradingViewProps> = ({
           </div>
 
           {/* Ringkasan Progres Pengisian */}
-          <div className="lg:col-span-5 rounded-[10px] sneat-surface-subtle p-3 flex flex-col justify-between gap-2">
-            <div className="flex items-center justify-between gap-2 text-xs">
+          <div className="xl:col-span-5 min-w-0 rounded-[10px] sneat-surface-subtle p-3 flex flex-col justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
               <span className="font-semibold text-[#172B36] dark:text-[#F1F6F4] tabular-nums">
                 {progressSummary.assessedCount} dari {progressSummary.totalCount} siswa sudah dinilai (
                 {progressSummary.assessedPct}%)
@@ -1449,12 +1449,12 @@ export const GradingView: React.FC<GradingViewProps> = ({
           </div>
         </div>
 
-        {/* 2. Toolbar Aksi Massal & Filter Status */}
+        {/* 2. Toolbar Filter Status, Keanggotaan & Aksi Massal */}
         <div className="pt-3 border-t border-[#C2D5CE] dark:border-[#284756] space-y-2.5">
-          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
-            {/* Search & Status Filter */}
+          {/* Baris 1: Pencarian, Filter Status & Pendaftaran Anggota */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
             <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1 min-w-0">
-              <div className="relative w-full sm:w-64 shrink-0">
+              <div className="relative w-full sm:w-64 max-w-full shrink-0">
                 <Search className="w-4 h-4 text-[#3C5D68] dark:text-[#96B5AF] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
@@ -1478,7 +1478,7 @@ export const GradingView: React.FC<GradingViewProps> = ({
               <div
                 role="group"
                 aria-label="Filter status nilai"
-                className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[#D9E8E2]/70 dark:bg-[#0F1F28] border border-[#C2D5CE] dark:border-[#284756] self-start"
+                className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[#D9E8E2]/70 dark:bg-[#0F1F28] border border-[#C2D5CE] dark:border-[#284756] self-start sm:self-auto max-w-full"
               >
                 {(['Semua', 'Belum Dinilai', 'Draft', 'Terverifikasi'] as const).map((status) => (
                   <button
@@ -1497,27 +1497,65 @@ export const GradingView: React.FC<GradingViewProps> = ({
               </div>
             </div>
 
-            {/* Preset Predikat + Aksi Anggota + Simpan / Finalisasi */}
             {canWrite && (
-              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                <div className="inline-flex items-center rounded-lg border border-[#9CB8AE] dark:border-[#3A6173] bg-[#F1F6F4] dark:bg-[#1F3845] overflow-hidden">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                {baseUnenrolledStudents.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() => setEnrollAllConfirmOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#9CB8AE] dark:border-[#3A6173] bg-[#D9E8E2]/80 dark:bg-[#114C5A] hover:bg-[#D9E8E2] dark:hover:bg-[#165E6F] disabled:opacity-50 text-xs font-semibold text-[#114C5A] dark:text-[#F1F6F4] whitespace-nowrap cursor-pointer"
+                  >
+                    <Users className="w-3.5 h-3.5" />
+                    <span>Daftarkan Semua Siswa ({baseUnenrolledStudents.length})</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={openEnrollModal}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#9CB8AE] dark:border-[#3A6173] bg-white dark:bg-[#1F3845] hover:bg-[#D9E8E2]/60 dark:hover:bg-[#254352] text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] whitespace-nowrap cursor-pointer"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>Daftarkan Anggota</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Baris 2: Ringkasan Tampil + Preset Massal + Simpan / Finalisasi */}
+          {canWrite && (
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 pt-2.5 border-t border-[#C2D5CE]/70 dark:border-[#284756]">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#3C5D68] dark:text-[#96B5AF] min-w-0">
+                <span>
+                  Menampilkan <strong className="text-[#172B36] dark:text-[#F1F6F4] tabular-nums">{visibleEnrollments.length}</strong> dari{' '}
+                  <strong className="text-[#172B36] dark:text-[#F1F6F4] tabular-nums">{enrollments.length}</strong> peserta
+                </span>
+                {draftCount > 0 && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#FF9932]/25 dark:bg-[#FF9932] text-[#172B36] font-semibold tabular-nums">
+                    {draftCount} Belum Difinalisasi
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+                <div className="flex flex-wrap sm:inline-flex items-stretch rounded-lg border border-[#9CB8AE] dark:border-[#3A6173] bg-[#F1F6F4] dark:bg-[#1F3845] overflow-hidden max-w-full">
                   <select
                     aria-label="Pilih predikat preset cepat"
                     value={presetGradeChoice}
                     onChange={(e) => setPresetGradeChoice(e.target.value as 'A' | 'B' | 'C' | 'D')}
-                    className="px-2 py-1 text-xs font-semibold bg-transparent text-[#172B36] dark:text-[#F1F6F4] focus:outline-none cursor-pointer"
+                    className="min-w-0 flex-1 sm:flex-initial px-2 py-1.5 text-xs font-semibold bg-transparent text-[#172B36] dark:text-[#F1F6F4] focus:outline-none cursor-pointer"
                   >
-                    <option value="A">Preset: A (Sangat Baik)</option>
-                    <option value="B">Preset: B (Baik)</option>
-                    <option value="C">Preset: C (Cukup)</option>
-                    <option value="D">Preset: D (Kurang)</option>
+                    <option value="A">Preset: A (Sangat Berkembang)</option>
+                    <option value="B">Preset: B (Berkembang)</option>
+                    <option value="C">Preset: C (Cukup Berkembang)</option>
+                    <option value="D">Preset: D (Mulai Berkembang)</option>
                   </select>
                   <button
                     type="button"
                     disabled={visibleEnrollments.length === 0}
                     onClick={() => handleBulkPresetPredicate('unfilled')}
                     title="Terapkan predikat preset ke siswa yang belum dinilai"
-                    className="px-2.5 py-1 border-l border-[#C2D5CE] dark:border-[#3A6173] bg-white dark:bg-[#172B36] hover:bg-[#D9E8E2]/60 dark:hover:bg-[#254352] disabled:opacity-50 text-xs font-semibold text-[#114C5A] dark:text-[#FFC801] whitespace-nowrap cursor-pointer"
+                    className="px-2.5 py-1.5 border-t sm:border-t-0 sm:border-l border-[#C2D5CE] dark:border-[#3A6173] bg-white dark:bg-[#172B36] hover:bg-[#D9E8E2]/60 dark:hover:bg-[#254352] disabled:opacity-50 text-xs font-semibold text-[#114C5A] dark:text-[#FFC801] whitespace-nowrap cursor-pointer"
                   >
                     Isi Kosong
                   </button>
@@ -1526,7 +1564,7 @@ export const GradingView: React.FC<GradingViewProps> = ({
                     disabled={visibleEnrollments.length === 0}
                     onClick={() => handleBulkPresetPredicate('all_visible')}
                     title="Terapkan predikat preset ke seluruh baris yang tampil"
-                    className="px-2.5 py-1 border-l border-[#C2D5CE] dark:border-[#3A6173] bg-white dark:bg-[#172B36] hover:bg-[#D9E8E2]/60 dark:hover:bg-[#254352] disabled:opacity-50 text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] whitespace-nowrap cursor-pointer"
+                    className="px-2.5 py-1.5 border-t sm:border-t-0 border-l border-[#C2D5CE] dark:border-[#3A6173] bg-white dark:bg-[#172B36] hover:bg-[#D9E8E2]/60 dark:hover:bg-[#254352] disabled:opacity-50 text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] whitespace-nowrap cursor-pointer"
                   >
                     Semua
                   </button>
@@ -1571,44 +1609,6 @@ export const GradingView: React.FC<GradingViewProps> = ({
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>Ajukan / Finalisasi Nilai</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          {canWrite && (
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#C2D5CE]/70 dark:border-[#284756] text-xs">
-              <div className="flex flex-wrap items-center gap-2 text-[#3C5D68] dark:text-[#96B5AF]">
-                <span>
-                  Menampilkan <strong className="text-[#172B36] dark:text-[#F1F6F4] tabular-nums">{visibleEnrollments.length}</strong> dari{' '}
-                  <strong className="text-[#172B36] dark:text-[#F1F6F4] tabular-nums">{enrollments.length}</strong> peserta
-                </span>
-                {draftCount > 0 && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#FF9932]/25 dark:bg-[#FF9932] text-[#172B36] font-semibold tabular-nums">
-                    {draftCount} Belum Difinalisasi
-                  </span>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {baseUnenrolledStudents.length > 0 && (
-                  <button
-                    type="button"
-                    disabled={bulkBusy}
-                    onClick={() => setEnrollAllConfirmOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#9CB8AE] dark:border-[#3A6173] bg-[#D9E8E2]/80 dark:bg-[#114C5A] hover:bg-[#D9E8E2] dark:hover:bg-[#165E6F] disabled:opacity-50 text-xs font-semibold text-[#114C5A] dark:text-[#F1F6F4] whitespace-nowrap cursor-pointer"
-                  >
-                    <Users className="w-3.5 h-3.5" />
-                    <span>Daftarkan Semua Siswa ({baseUnenrolledStudents.length})</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={openEnrollModal}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#9CB8AE] dark:border-[#3A6173] bg-white dark:bg-[#1F3845] hover:bg-[#D9E8E2]/60 dark:hover:bg-[#254352] text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] whitespace-nowrap cursor-pointer"
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  <span>Daftarkan Anggota</span>
                 </button>
               </div>
             </div>
@@ -1678,9 +1678,9 @@ export const GradingView: React.FC<GradingViewProps> = ({
           {canWrite && (
             <div className="hidden lg:block sneat-card rounded-[12px] px-3.5 py-2.5 space-y-2 text-xs text-[#3C5D68] dark:text-[#96B5AF]">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
                   <Keyboard className="w-4 h-4 text-[#114C5A] dark:text-[#FFC801] shrink-0" />
-                  <span className="truncate">
+                  <span className="truncate max-w-full min-w-0">
                     {activeRowId ? (
                       <>
                         Aktif:{' '}
@@ -1720,7 +1720,7 @@ export const GradingView: React.FC<GradingViewProps> = ({
                         }
                       }
                     }}
-                    className="px-2 py-1 text-xs font-medium rounded-md sneat-input max-w-[230px]"
+                    className="px-2 py-1 text-xs font-medium rounded-md sneat-input min-w-0 max-w-[230px]"
                   >
                     <option value="">Lompat ke Siswa ({visibleEnrollments.length})...</option>
                     {visibleEnrollments.map((st, idx) => (
@@ -1827,22 +1827,19 @@ export const GradingView: React.FC<GradingViewProps> = ({
           {/* 3. Desktop Inline Grading Table */}
           <div className="hidden lg:block sneat-card rounded-[12px] overflow-hidden">
             <div className="overflow-x-auto">
-              <table ref={gridRef} className="w-full text-left border-collapse">
+              <table ref={gridRef} className="w-full table-auto text-left border-collapse">
                 <thead>
                   <tr className="sneat-table-head text-xs font-semibold">
-                    <th className="py-2 px-2.5 text-center w-11">No</th>
-                    <th className="py-2 px-2.5 min-w-[170px]">NIS &amp; Nama Siswa</th>
-                    <th className="py-2 px-2 min-w-[78px]">Kelas</th>
-                    <th className="py-2 px-2 min-w-[130px]">Kehadiran</th>
-                    <th className="py-2 px-2 min-w-[78px]">Mode</th>
-                    <th className="py-2 px-2.5 min-w-[275px]">Predikat / Capaian Indikator</th>
-                    <th className="py-2 px-2 text-center min-w-[96px]">Nilai Akhir</th>
-                    <th className="py-2 px-2.5 min-w-[225px]">Deskripsi Capaian / Catatan Pembina</th>
-                    <th className="py-2 px-2.5 text-center min-w-[116px]">Status</th>
-                    {canWrite && (
-                      <th className="py-2 px-2.5 text-right min-w-[148px]">
+                    <th className="py-2.5 px-2.5 text-center w-10">No</th>
+                    <th className="py-2.5 px-2.5 min-w-[175px]">Siswa &amp; Kelas</th>
+                    <th className="py-2.5 px-2.5 min-w-[120px]">Kehadiran</th>
+                    <th className="py-2.5 px-2.5 min-w-[265px]">Penilaian (Indikator / Predikat)</th>
+                    <th className="py-2.5 px-2 text-center min-w-[104px]">Nilai Akhir</th>
+                    <th className="py-2.5 px-2.5 min-w-[215px]">Deskripsi Capaian / Catatan</th>
+                    <th className={`py-2.5 px-2.5 ${canWrite ? 'text-right min-w-[144px]' : 'text-center min-w-[112px]'}`}>
+                      {canWrite ? (
                         <div className="flex flex-col items-end gap-1">
-                          <span>Aksi</span>
+                          <span>Status &amp; Aksi</span>
                           {removableFilteredEnrollments.length > 0 && (
                             <button
                               type="button"
@@ -1856,8 +1853,10 @@ export const GradingView: React.FC<GradingViewProps> = ({
                             </button>
                           )}
                         </div>
-                      </th>
-                    )}
+                      ) : (
+                        <span>Status</span>
+                      )}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#C2D5CE] dark:divide-[#284756] text-sm leading-snug">
@@ -1871,6 +1870,7 @@ export const GradingView: React.FC<GradingViewProps> = ({
                     const rowStatus = getRowDisplayStatus(item);
                     const attPct = computeAttendancePct(item);
                     const descColIdx = d.omitNumericScore ? 1 : activeIndicators.length;
+                    const effectiveClass = getEffectiveEnrollmentClass(item);
 
                     let predTone =
                       'bg-[#F1F6F4] text-[#172B36] border-[#C2D5CE] dark:bg-[#1F3845] dark:text-[#D9E8E2] dark:border-[#284756]';
@@ -1910,35 +1910,31 @@ export const GradingView: React.FC<GradingViewProps> = ({
                             : 'hover:bg-[#D9E8E2]/45 dark:hover:bg-[#1F3845]/75'
                         }`}
                       >
-                        <td className="py-2 px-2.5 text-center text-xs font-semibold text-[#3C5D68] dark:text-[#96B5AF] tabular-nums">
+                        <td className="py-2.5 px-2.5 text-center text-xs font-semibold text-[#3C5D68] dark:text-[#96B5AF] tabular-nums">
                           {rowIdx + 1}
                         </td>
 
-                        <td className="py-2 px-2.5">
-                          <p className="font-semibold text-sm text-[#172B36] dark:text-[#F1F6F4]">
+                        <td className="py-2.5 px-2.5">
+                          <p className="font-semibold text-sm text-[#172B36] dark:text-[#F1F6F4] break-words">
                             {item.studentName}
                           </p>
                           <p className="text-xs tabular-nums text-[#3C5D68] dark:text-[#96B5AF] mt-0.5">
-                            NIS {item.studentNis}
+                            {effectiveClass ? formatClassOptionLabel(effectiveClass) : 'Tanpa Kelas'} · NIS {item.studentNis}
                           </p>
                           {isDirty && (
-                            <p className="text-[11px] font-semibold text-[#9A4A00] dark:text-[#FF9932] mt-0.5">
+                            <p className="text-[11px] font-semibold text-[#9A4A00] dark:text-[#FF9932] mt-1">
                               Belum disimpan
                             </p>
                           )}
                         </td>
 
-                        <td className="py-2 px-2 text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] whitespace-nowrap">
-                          {getEffectiveEnrollmentClass(item) || '-'}
-                        </td>
-
-                        <td className="py-2 px-2">
+                        <td className="py-2.5 px-2.5">
                           <div className="space-y-1">
                             <div className="flex items-center justify-between gap-1.5 text-xs tabular-nums">
                               <span className="font-bold text-[#172B36] dark:text-[#F1F6F4]">
                                 {attPct !== null ? `${attPct}%` : 'Belum ada'}
                               </span>
-                              <span className="text-[#3C5D68] dark:text-[#96B5AF]">
+                              <span className="text-[#3C5D68] dark:text-[#96B5AF] whitespace-nowrap">
                                 H {item.attendanceCount}/{item.totalMeetings}
                               </span>
                             </div>
@@ -1956,251 +1952,257 @@ export const GradingView: React.FC<GradingViewProps> = ({
                                 />
                               </div>
                             )}
-                            <p className="text-[11px] tabular-nums text-[#3C5D68] dark:text-[#96B5AF]">
+                            <p className="text-[11px] tabular-nums text-[#3C5D68] dark:text-[#96B5AF] whitespace-nowrap">
                               S {item.sickCount ?? 0} · I {item.permissionCount ?? 0} · A{' '}
                               {item.alphaCount ?? 0}
                             </p>
                           </div>
                         </td>
 
-                        <td className="py-2 px-2">
-                          <button
-                            type="button"
-                            data-grid-row={rowIdx}
-                            data-grid-mode="true"
-                            disabled={!canWrite || isLocked}
-                            onClick={() => {
-                              const nextOmit = !d.omitNumericScore;
-                              updateDraftField(item.id, 'omitNumericScore', nextOmit);
-                              setActiveTarget(
-                                nextOmit ? { kind: 'predicate' } : { kind: 'indicator', index: 0 }
-                              );
-                            }}
-                            className="px-2 py-0.5 rounded-md border border-[#9CB8AE] dark:border-[#3A6173] bg-[#F1F6F4] dark:bg-[#1F3845] text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] hover:bg-[#D9E8E2] dark:hover:bg-[#254352] disabled:opacity-50 whitespace-nowrap cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#114C5A]/40 dark:focus:ring-[#FFC801]/40"
-                          >
-                            {d.omitNumericScore ? 'Predikat' : 'Angka'}
-                          </button>
-                        </td>
-
-                        <td className="py-2 px-2.5">
-                          {d.omitNumericScore ? (
-                            <div className="space-y-1.5">
-                              {/* Segmented Pill Predikat (1-klik) */}
-                              <div
-                                role="group"
-                                aria-label={`Pilih predikat untuk ${item.studentName}`}
-                                className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-[#D9E8E2]/70 dark:bg-[#0F1F28] border border-[#C2D5CE] dark:border-[#284756]"
-                              >
-                                {PREDICATE_PILLS.map((pill) => {
-                                  const selected = d.manualPredicate === pill.value;
-                                  return (
-                                    <button
-                                      key={pill.value}
-                                      type="button"
-                                      disabled={!canWrite || isLocked}
-                                      title={`${pill.value} — ${pill.label}`}
-                                      onClick={() =>
-                                        updateDraftField(item.id, 'manualPredicate', pill.value)
-                                      }
-                                      className={`px-1.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
-                                        selected
-                                          ? 'bg-[#114C5A] text-[#F1F6F4] dark:bg-[#FFC801] dark:text-[#172B36] shadow-xs'
-                                          : 'text-[#172B36] dark:text-[#D9E8E2] hover:bg-white/80 dark:hover:bg-[#1F3845]'
-                                      }`}
-                                    >
-                                      {pill.short}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                              <select
+                        <td className="py-2.5 px-2.5">
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#C2D5CE]/70 dark:border-[#284756]">
+                              <span className="text-[11px] font-semibold text-[#3C5D68] dark:text-[#96B5AF]">
+                                Mode: {d.omitNumericScore ? 'Predikat Langsung' : 'Skor Indikator'}
+                              </span>
+                              <button
+                                type="button"
                                 data-grid-row={rowIdx}
-                                data-grid-col={0}
+                                data-grid-mode="true"
                                 disabled={!canWrite || isLocked}
-                                value={d.manualPredicate}
-                                onFocus={() => setActiveTarget({ kind: 'predicate' })}
-                                onChange={(e) =>
-                                  updateDraftField(
-                                    item.id,
-                                    'manualPredicate',
-                                    e.target.value as GradePredicate
-                                  )
-                                }
-                                onKeyDown={(e) => {
-                                  const lowerKey = e.key.toLowerCase();
-                                  const quickMap: Record<string, 'A' | 'B' | 'C' | 'D'> = {
-                                    '1': 'A',
-                                    '2': 'B',
-                                    '3': 'C',
-                                    '4': 'D',
-                                    a: 'A',
-                                    b: 'B',
-                                    c: 'C',
-                                    d: 'D',
-                                  };
-                                  if (
-                                    !e.ctrlKey &&
-                                    !e.metaKey &&
-                                    !e.altKey &&
-                                    quickMap[lowerKey]
-                                  ) {
-                                    e.preventDefault();
-                                    applySingleTargetPreset(
-                                      item,
-                                      { kind: 'predicate' },
-                                      quickMap[lowerKey],
-                                      true
-                                    );
-                                  } else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
-                                    e.preventDefault();
-                                    if (e.shiftKey) {
-                                      focusAdjacentEditableRow(rowIdx, -1, { kind: 'predicate' });
-                                    } else {
-                                      focusAdjacentEditableRow(rowIdx, 1, { kind: 'predicate' });
-                                    }
-                                  } else if (e.altKey && e.key === 'ArrowDown') {
-                                    e.preventDefault();
-                                    focusAdjacentEditableRow(rowIdx, 1, { kind: 'predicate' });
-                                  } else if (e.altKey && e.key === 'ArrowUp') {
-                                    e.preventDefault();
-                                    focusAdjacentEditableRow(rowIdx, -1, { kind: 'predicate' });
-                                  } else if (e.altKey && e.key === 'ArrowRight') {
-                                    e.preventDefault();
-                                    focusGridCell(rowIdx, 1);
-                                  }
+                                onClick={() => {
+                                  const nextOmit = !d.omitNumericScore;
+                                  updateDraftField(item.id, 'omitNumericScore', nextOmit);
+                                  setActiveTarget(
+                                    nextOmit ? { kind: 'predicate' } : { kind: 'indicator', index: 0 }
+                                  );
                                 }}
-                                className={`w-full px-2.5 py-1 text-xs font-medium rounded-lg sneat-input disabled:opacity-60 ${
-                                  isRowActive && activeTarget.kind === 'predicate'
-                                    ? 'border-[#114C5A] dark:border-[#FFC801] ring-2 ring-[#114C5A]/25 dark:ring-[#FFC801]/25'
-                                    : ''
-                                }`}
+                                title="Ganti mode input antara Angka dan Predikat (Alt+M)"
+                                className="px-2 py-0.5 rounded-md border border-[#9CB8AE] dark:border-[#3A6173] bg-[#F1F6F4] dark:bg-[#1F3845] text-[11px] font-semibold text-[#114C5A] dark:text-[#FFC801] hover:bg-[#D9E8E2] dark:hover:bg-[#254352] disabled:opacity-50 whitespace-nowrap cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#114C5A]/40 dark:focus:ring-[#FFC801]/40 shrink-0"
                               >
-                                <option value="-">-- Pilih Predikat --</option>
-                                <option value="A">A — Sangat Baik</option>
-                                <option value="B">B — Baik</option>
-                                <option value="C">C — Cukup</option>
-                                <option value="D">D — Perlu Bimbingan</option>
-                              </select>
+                                {d.omitNumericScore ? 'Pakai Angka' : 'Pakai Predikat'}
+                              </button>
                             </div>
-                          ) : (
-                            <div className="space-y-1">
-                              {activeIndicators.map((ind, indIdx) => {
-                                const isIndFocused =
-                                  isRowActive &&
-                                  activeTarget.kind === 'indicator' &&
-                                  activeTarget.index === indIdx;
-                                return (
-                                  <div
-                                    key={ind}
-                                    className={`flex items-center justify-between gap-2 rounded-md px-1.5 py-0.5 -mx-1.5 transition-colors ${
-                                      isIndFocused
-                                        ? 'bg-[#D9E8E2] dark:bg-[#114C5A]'
-                                        : ''
-                                    }`}
-                                  >
-                                    <span
-                                      className={`text-sm leading-tight ${
+
+                            {d.omitNumericScore ? (
+                              <div className="space-y-1.5">
+                                {/* Segmented Pill Predikat (1-klik) */}
+                                <div
+                                  role="group"
+                                  aria-label={`Pilih predikat untuk ${item.studentName}`}
+                                  className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-[#D9E8E2]/70 dark:bg-[#0F1F28] border border-[#C2D5CE] dark:border-[#284756]"
+                                >
+                                  {PREDICATE_PILLS.map((pill) => {
+                                    const selected = d.manualPredicate === pill.value;
+                                    return (
+                                      <button
+                                        key={pill.value}
+                                        type="button"
+                                        disabled={!canWrite || isLocked}
+                                        title={`${pill.value} — ${pill.label}`}
+                                        onClick={() =>
+                                          updateDraftField(item.id, 'manualPredicate', pill.value)
+                                        }
+                                        className={`px-1.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                                          selected
+                                            ? 'bg-[#114C5A] text-[#F1F6F4] dark:bg-[#FFC801] dark:text-[#172B36] shadow-xs'
+                                            : 'text-[#172B36] dark:text-[#D9E8E2] hover:bg-white/80 dark:hover:bg-[#1F3845]'
+                                        }`}
+                                      >
+                                        {pill.short}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                                <select
+                                  data-grid-row={rowIdx}
+                                  data-grid-col={0}
+                                  disabled={!canWrite || isLocked}
+                                  value={d.manualPredicate}
+                                  onFocus={() => setActiveTarget({ kind: 'predicate' })}
+                                  onChange={(e) =>
+                                    updateDraftField(
+                                      item.id,
+                                      'manualPredicate',
+                                      e.target.value as GradePredicate
+                                    )
+                                  }
+                                  onKeyDown={(e) => {
+                                    const lowerKey = e.key.toLowerCase();
+                                    const quickMap: Record<string, 'A' | 'B' | 'C' | 'D'> = {
+                                      '1': 'A',
+                                      '2': 'B',
+                                      '3': 'C',
+                                      '4': 'D',
+                                      a: 'A',
+                                      b: 'B',
+                                      c: 'C',
+                                      d: 'D',
+                                    };
+                                    if (
+                                      !e.ctrlKey &&
+                                      !e.metaKey &&
+                                      !e.altKey &&
+                                      quickMap[lowerKey]
+                                    ) {
+                                      e.preventDefault();
+                                      applySingleTargetPreset(
+                                        item,
+                                        { kind: 'predicate' },
+                                        quickMap[lowerKey],
+                                        true
+                                      );
+                                    } else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
+                                      e.preventDefault();
+                                      if (e.shiftKey) {
+                                        focusAdjacentEditableRow(rowIdx, -1, { kind: 'predicate' });
+                                      } else {
+                                        focusAdjacentEditableRow(rowIdx, 1, { kind: 'predicate' });
+                                      }
+                                    } else if (e.altKey && e.key === 'ArrowDown') {
+                                      e.preventDefault();
+                                      focusAdjacentEditableRow(rowIdx, 1, { kind: 'predicate' });
+                                    } else if (e.altKey && e.key === 'ArrowUp') {
+                                      e.preventDefault();
+                                      focusAdjacentEditableRow(rowIdx, -1, { kind: 'predicate' });
+                                    } else if (e.altKey && e.key === 'ArrowRight') {
+                                      e.preventDefault();
+                                      focusGridCell(rowIdx, 1);
+                                    }
+                                  }}
+                                  className={`w-full min-w-0 px-2.5 py-1 text-xs font-medium rounded-lg sneat-input disabled:opacity-60 ${
+                                    isRowActive && activeTarget.kind === 'predicate'
+                                      ? 'border-[#114C5A] dark:border-[#FFC801] ring-2 ring-[#114C5A]/25 dark:ring-[#FFC801]/25'
+                                      : ''
+                                  }`}
+                                >
+                                  <option value="-">-- Pilih Predikat --</option>
+                                  <option value="A">A — Sangat Berkembang</option>
+                                  <option value="B">B — Berkembang</option>
+                                  <option value="C">C — Cukup Berkembang</option>
+                                  <option value="D">D — Mulai Berkembang</option>
+                                </select>
+                              </div>
+                            ) : (
+                              <div className="space-y-1.5">
+                                {activeIndicators.map((ind, indIdx) => {
+                                  const isIndFocused =
+                                    isRowActive &&
+                                    activeTarget.kind === 'indicator' &&
+                                    activeTarget.index === indIdx;
+                                  return (
+                                    <div
+                                      key={ind}
+                                      className={`flex items-center justify-between gap-2.5 rounded-md px-2 py-0.5 transition-colors ${
                                         isIndFocused
-                                          ? 'font-semibold text-[#114C5A] dark:text-[#FFC801]'
-                                          : 'text-[#1D3542] dark:text-[#D9E8E2]'
+                                          ? 'bg-[#D9E8E2] dark:bg-[#114C5A]'
+                                          : ''
                                       }`}
                                     >
-                                      {ind}
-                                    </span>
-                                    <input
-                                      type="number"
-                                      min={0}
-                                      max={100}
-                                      data-grid-row={rowIdx}
-                                      data-grid-col={indIdx}
-                                      disabled={!canWrite || isLocked}
-                                      value={d.indicatorScores[ind] ?? 0}
-                                      onFocus={(e) => {
-                                        e.currentTarget.select();
-                                        setActiveTarget({ kind: 'indicator', index: indIdx });
-                                      }}
-                                      onChange={(e) =>
-                                        updateIndicatorScore(
-                                          item.id,
-                                          ind,
-                                          clampScore(Number(e.target.value))
-                                        )
-                                      }
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'ArrowDown') {
-                                          e.preventDefault();
-                                          focusAdjacentEditableRow(rowIdx, 1, {
-                                            kind: 'indicator',
-                                            index: indIdx,
-                                          });
-                                        } else if (e.key === 'ArrowUp') {
-                                          e.preventDefault();
-                                          focusAdjacentEditableRow(rowIdx, -1, {
-                                            kind: 'indicator',
-                                            index: indIdx,
-                                          });
-                                        } else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
-                                          e.preventDefault();
-                                          if (e.shiftKey) {
+                                      <span
+                                        className={`min-w-0 flex-1 text-xs sm:text-sm leading-snug break-words ${
+                                          isIndFocused
+                                            ? 'font-semibold text-[#114C5A] dark:text-[#FFC801]'
+                                            : 'text-[#1D3542] dark:text-[#D9E8E2]'
+                                        }`}
+                                      >
+                                        {ind}
+                                      </span>
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        max={100}
+                                        data-grid-row={rowIdx}
+                                        data-grid-col={indIdx}
+                                        disabled={!canWrite || isLocked}
+                                        value={d.indicatorScores[ind] ?? 0}
+                                        onFocus={(e) => {
+                                          e.currentTarget.select();
+                                          setActiveTarget({ kind: 'indicator', index: indIdx });
+                                        }}
+                                        onChange={(e) =>
+                                          updateIndicatorScore(
+                                            item.id,
+                                            ind,
+                                            clampScore(Number(e.target.value))
+                                          )
+                                        }
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'ArrowDown') {
+                                            e.preventDefault();
+                                            focusAdjacentEditableRow(rowIdx, 1, {
+                                              kind: 'indicator',
+                                              index: indIdx,
+                                            });
+                                          } else if (e.key === 'ArrowUp') {
+                                            e.preventDefault();
                                             focusAdjacentEditableRow(rowIdx, -1, {
                                               kind: 'indicator',
                                               index: indIdx,
                                             });
-                                          } else {
-                                            let moved = false;
-                                            for (
-                                              let r = rowIdx + 1;
-                                              r < visibleEnrollments.length;
-                                              r++
-                                            ) {
-                                              if (
-                                                focusRowWithTarget(r, {
-                                                  kind: 'indicator',
-                                                  index: indIdx,
-                                                })
+                                          } else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
+                                            e.preventDefault();
+                                            if (e.shiftKey) {
+                                              focusAdjacentEditableRow(rowIdx, -1, {
+                                                kind: 'indicator',
+                                                index: indIdx,
+                                              });
+                                            } else {
+                                              let moved = false;
+                                              for (
+                                                let r = rowIdx + 1;
+                                                r < visibleEnrollments.length;
+                                                r++
                                               ) {
-                                                moved = true;
-                                                break;
-                                              }
-                                            }
-                                            if (!moved) {
-                                              const nextCol = indIdx + 1;
-                                              if (nextCol < activeIndicators.length) {
-                                                for (let r = 0; r < visibleEnrollments.length; r++) {
-                                                  if (
-                                                    focusRowWithTarget(r, {
-                                                      kind: 'indicator',
-                                                      index: nextCol,
-                                                    })
-                                                  ) {
-                                                    break;
-                                                  }
+                                                if (
+                                                  focusRowWithTarget(r, {
+                                                    kind: 'indicator',
+                                                    index: indIdx,
+                                                  })
+                                                ) {
+                                                  moved = true;
+                                                  break;
                                                 }
-                                              } else {
-                                                focusGridCell(rowIdx, descColIdx);
+                                              }
+                                              if (!moved) {
+                                                const nextCol = indIdx + 1;
+                                                if (nextCol < activeIndicators.length) {
+                                                  for (let r = 0; r < visibleEnrollments.length; r++) {
+                                                    if (
+                                                      focusRowWithTarget(r, {
+                                                        kind: 'indicator',
+                                                        index: nextCol,
+                                                      })
+                                                    ) {
+                                                      break;
+                                                    }
+                                                  }
+                                                } else {
+                                                  focusGridCell(rowIdx, descColIdx);
+                                                }
                                               }
                                             }
+                                          } else if (e.altKey && e.key === 'ArrowRight') {
+                                            e.preventDefault();
+                                            focusGridCell(rowIdx, Math.min(descColIdx, indIdx + 1));
+                                          } else if (e.altKey && e.key === 'ArrowLeft') {
+                                            e.preventDefault();
+                                            focusGridCell(rowIdx, Math.max(0, indIdx - 1));
                                           }
-                                        } else if (e.altKey && e.key === 'ArrowRight') {
-                                          e.preventDefault();
-                                          focusGridCell(rowIdx, Math.min(descColIdx, indIdx + 1));
-                                        } else if (e.altKey && e.key === 'ArrowLeft') {
-                                          e.preventDefault();
-                                          focusGridCell(rowIdx, Math.max(0, indIdx - 1));
-                                        }
-                                      }}
-                                      aria-label={`${ind} untuk ${item.studentName}`}
-                                      className="w-16 px-2 py-0.5 text-sm font-semibold tabular-nums text-right rounded-md sneat-input disabled:opacity-60 shrink-0"
-                                    />
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          )}
+                                        }}
+                                        aria-label={`${ind} untuk ${item.studentName}`}
+                                        className="w-16 px-2 py-0.5 text-sm font-semibold tabular-nums text-right rounded-md sneat-input disabled:opacity-60 shrink-0"
+                                      />
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
                         </td>
 
-                        <td className="py-2 px-2 text-center">
-                          <div className={`px-2 py-1 rounded-lg border ${predTone}`}>
+                        <td className="py-2.5 px-2 text-center">
+                          <div className={`px-2 py-1.5 rounded-lg border ${predTone}`}>
                             <p className="tabular-nums font-bold text-sm whitespace-nowrap">
                               {d.omitNumericScore
                                 ? livePred
@@ -2208,14 +2210,14 @@ export const GradingView: React.FC<GradingViewProps> = ({
                                 ? `${liveFinal.toFixed(1)} (${livePred})`
                                 : '-'}
                             </p>
-                            <p className="text-xs font-medium truncate">
+                            <p className="text-[11px] font-medium leading-tight mt-0.5 break-words">
                               {getPredicateLabel(livePred)}
                             </p>
                           </div>
                         </td>
 
-                        <td className="py-2 px-2.5">
-                          <div className="space-y-1">
+                        <td className="py-2.5 px-2.5">
+                          <div className="space-y-1.5">
                             <textarea
                               rows={2}
                               maxLength={500}
@@ -2238,7 +2240,7 @@ export const GradingView: React.FC<GradingViewProps> = ({
                                 }
                               }}
                               placeholder="Deskripsi capaian / catatan pembina..."
-                              className="w-full px-2.5 py-1 text-sm leading-snug rounded-lg sneat-input disabled:opacity-60"
+                              className="w-full min-w-0 px-2.5 py-1 text-sm leading-snug rounded-lg sneat-input disabled:opacity-60"
                             />
                             {canWrite && !isLocked && (
                               <button
@@ -2253,82 +2255,82 @@ export const GradingView: React.FC<GradingViewProps> = ({
                           </div>
                         </td>
 
-                        <td className="py-2 px-2.5 text-center">
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-md border text-xs font-semibold whitespace-nowrap ${statusBadgeClass}`}
-                          >
-                            {rowStatus}
-                          </span>
-                        </td>
+                        <td className={`py-2.5 px-2.5 ${canWrite ? 'text-right' : 'text-center'}`}>
+                          <div className={`flex flex-col gap-1.5 ${canWrite ? 'items-end' : 'items-center'}`}>
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md border text-xs font-semibold whitespace-nowrap ${statusBadgeClass}`}
+                            >
+                              {rowStatus}
+                            </span>
 
-                        {canWrite && (
-                          <td className="py-2 px-2.5 text-right">
-                            <div className="flex flex-col items-end gap-1">
-                              {item.status === 'Final' ? (
-                                isCoordinatorOrAdmin ? (
+                            {canWrite && (
+                              <>
+                                {item.status === 'Final' ? (
+                                  isCoordinatorOrAdmin ? (
+                                    <div className="flex flex-wrap justify-end items-center gap-1">
+                                      <button
+                                        type="button"
+                                        disabled={isRowBusy}
+                                        onClick={() => handleUnlock(item)}
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#9CB8AE] dark:border-[#3A6173] bg-[#F1F6F4] dark:bg-[#1F3845] text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] hover:bg-[#D9E8E2] dark:hover:bg-[#254352] whitespace-nowrap cursor-pointer"
+                                      >
+                                        <Unlock className="w-3 h-3" />
+                                        <span>Buka</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={isRowBusy}
+                                        onClick={() => handleSaveRow(item, 'Final')}
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#114C5A] hover:bg-[#0D3C47] text-[#F1F6F4] dark:bg-[#FFC801] dark:hover:bg-[#E5B400] dark:text-[#172B36] text-xs font-semibold whitespace-nowrap cursor-pointer"
+                                      >
+                                        <Save className="w-3 h-3" />
+                                        <span>Simpan</span>
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 text-xs text-[#3C5D68] dark:text-[#96B5AF] whitespace-nowrap">
+                                      <Lock className="w-3 h-3" />
+                                      <span>Terkunci</span>
+                                    </span>
+                                  )
+                                ) : (
                                   <div className="flex flex-wrap justify-end items-center gap-1">
                                     <button
                                       type="button"
                                       disabled={isRowBusy}
-                                      onClick={() => handleUnlock(item)}
-                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#9CB8AE] dark:border-[#3A6173] bg-[#F1F6F4] dark:bg-[#1F3845] text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] hover:bg-[#D9E8E2] dark:hover:bg-[#254352] whitespace-nowrap cursor-pointer"
+                                      onClick={() => handleSaveRow(item, 'Draft')}
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#9CB8AE] dark:border-[#3A6173] bg-white dark:bg-[#1F3845] text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] hover:bg-[#D9E8E2]/60 dark:hover:bg-[#254352] whitespace-nowrap cursor-pointer"
                                     >
-                                      <Unlock className="w-3 h-3" />
-                                      <span>Buka</span>
+                                      <Save className="w-3 h-3" />
+                                      <span>Draf</span>
                                     </button>
                                     <button
                                       type="button"
-                                      disabled={isRowBusy}
+                                      disabled={isRowBusy || livePred === '-'}
                                       onClick={() => handleSaveRow(item, 'Final')}
-                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#114C5A] hover:bg-[#0D3C47] text-[#F1F6F4] dark:bg-[#FFC801] dark:hover:bg-[#E5B400] dark:text-[#172B36] text-xs font-semibold whitespace-nowrap cursor-pointer"
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#114C5A] hover:bg-[#0D3C47] text-[#F1F6F4] dark:bg-[#FFC801] dark:hover:bg-[#E5B400] dark:text-[#172B36] disabled:opacity-50 text-xs font-semibold whitespace-nowrap cursor-pointer"
                                     >
-                                      <Save className="w-3 h-3" />
-                                      <span>Simpan</span>
+                                      <CheckCircle2 className="w-3 h-3" />
+                                      <span>Final</span>
                                     </button>
                                   </div>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 text-xs text-[#3C5D68] dark:text-[#96B5AF] whitespace-nowrap">
-                                    <Lock className="w-3 h-3" />
-                                    <span>Terkunci</span>
-                                  </span>
-                                )
-                              ) : (
-                                <div className="flex flex-wrap justify-end items-center gap-1">
+                                )}
+
+                                {(!isLocked || isCoordinatorOrAdmin) && (
                                   <button
                                     type="button"
                                     disabled={isRowBusy}
-                                    onClick={() => handleSaveRow(item, 'Draft')}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#9CB8AE] dark:border-[#3A6173] bg-white dark:bg-[#1F3845] text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2] hover:bg-[#D9E8E2]/60 dark:hover:bg-[#254352] whitespace-nowrap cursor-pointer"
+                                    onClick={() => handleRemoveMember(item)}
+                                    className="inline-flex items-center gap-1 text-xs font-medium text-[#DC2626] dark:text-red-400 hover:underline whitespace-nowrap cursor-pointer"
                                   >
-                                    <Save className="w-3 h-3" />
-                                    <span>Draf</span>
+                                    <Trash2 className="w-3 h-3" />
+                                    <span>Keluarkan</span>
                                   </button>
-                                  <button
-                                    type="button"
-                                    disabled={isRowBusy || livePred === '-'}
-                                    onClick={() => handleSaveRow(item, 'Final')}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#114C5A] hover:bg-[#0D3C47] text-[#F1F6F4] dark:bg-[#FFC801] dark:hover:bg-[#E5B400] dark:text-[#172B36] disabled:opacity-50 text-xs font-semibold whitespace-nowrap cursor-pointer"
-                                  >
-                                    <CheckCircle2 className="w-3 h-3" />
-                                    <span>Final</span>
-                                  </button>
-                                </div>
-                              )}
-
-                              {(!isLocked || isCoordinatorOrAdmin) && (
-                                <button
-                                  type="button"
-                                  disabled={isRowBusy}
-                                  onClick={() => handleRemoveMember(item)}
-                                  className="inline-flex items-center gap-1 text-xs font-medium text-[#DC2626] dark:text-red-400 hover:underline whitespace-nowrap cursor-pointer"
-                                >
-                                  <Trash2 className="w-3 h-3" />
-                                  <span>Keluarkan</span>
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        )}
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </td>
                       </tr>
                     );
                   })}
@@ -2383,7 +2385,7 @@ export const GradingView: React.FC<GradingViewProps> = ({
               return (
                 <div key={`${item.ekskulId}_${item.id}`} className="sneat-card rounded-[12px] p-3.5 space-y-2.5">
                   <div className="flex items-start justify-between gap-3 pb-2.5 border-b border-[#C2D5CE] dark:border-[#284756]">
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-xs font-semibold text-[#3C5D68] dark:text-[#96B5AF] tabular-nums">
                           #{idx + 1}
@@ -2457,7 +2459,7 @@ export const GradingView: React.FC<GradingViewProps> = ({
                   )}
 
                   {d.omitNumericScore ? (
-                    <div className="grid grid-cols-4 gap-1.5">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-1.5">
                       {PREDICATE_PILLS.map((pill) => {
                         const selected = d.manualPredicate === pill.value;
                         return (
@@ -2468,7 +2470,7 @@ export const GradingView: React.FC<GradingViewProps> = ({
                             onClick={() =>
                               updateDraftField(item.id, 'manualPredicate', pill.value)
                             }
-                            className={`px-2 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                            className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold text-left sm:text-center transition-colors cursor-pointer disabled:opacity-50 ${
                               selected
                                 ? 'bg-[#114C5A] border-[#114C5A] text-[#F1F6F4] dark:bg-[#FFC801] dark:border-[#FFC801] dark:text-[#172B36]'
                                 : 'bg-[#F1F6F4] dark:bg-[#1F3845] border-[#C2D5CE] dark:border-[#284756] text-[#172B36] dark:text-[#D9E8E2]'
@@ -2483,7 +2485,7 @@ export const GradingView: React.FC<GradingViewProps> = ({
                     <div className="space-y-1.5">
                       {activeIndicators.map((ind) => (
                         <div key={ind} className="flex items-center justify-between gap-3">
-                          <label className="text-sm font-medium text-[#172B36] dark:text-[#D9E8E2] leading-snug">
+                          <label className="min-w-0 flex-1 text-sm font-medium text-[#172B36] dark:text-[#D9E8E2] leading-snug break-words">
                             {ind}
                           </label>
                           <input
@@ -2507,7 +2509,7 @@ export const GradingView: React.FC<GradingViewProps> = ({
                   )}
 
                   <div>
-                    <div className="flex items-center justify-between mb-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                       <label className="text-xs font-semibold text-[#172B36] dark:text-[#D9E8E2]">
                         Deskripsi Capaian / Catatan Pembina
                       </label>
@@ -2533,7 +2535,7 @@ export const GradingView: React.FC<GradingViewProps> = ({
                   </div>
 
                   {canWrite && (
-                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#C2D5CE] dark:border-[#284756]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#C2D5CE] dark:border-[#284756]">
                       <button
                         type="button"
                         disabled={isRowBusy || (isLocked && !isCoordinatorOrAdmin)}
@@ -2745,7 +2747,7 @@ export const GradingView: React.FC<GradingViewProps> = ({
                   return (
                     <label
                       key={st.id}
-                      className={`flex items-center justify-between gap-3 px-3 py-2 rounded-lg border transition-colors cursor-pointer ${
+                      className={`flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 px-3 py-2 rounded-lg border transition-colors cursor-pointer ${
                         checked
                           ? 'border-[#114C5A] bg-[#D9E8E2]/70 dark:border-[#FFC801] dark:bg-[#114C5A]/50'
                           : 'border-[#C2D5CE] dark:border-[#284756] hover:bg-[#F1F6F4] dark:hover:bg-[#1F3845]'
@@ -2779,7 +2781,7 @@ export const GradingView: React.FC<GradingViewProps> = ({
                           </p>
                         </div>
                       </div>
-                      <div className="text-right shrink-0 max-w-[190px]">
+                      <div className="pl-6 sm:pl-0 sm:text-right shrink-0 sm:max-w-[190px]">
                         <p
                           className={`text-xs truncate ${
                             joinedClubs.length > 0
@@ -2971,10 +2973,10 @@ export const GradingView: React.FC<GradingViewProps> = ({
           onClick={() => setShortcutsHelpOpen(false)}
         >
           <div
-            className="sneat-card w-full max-w-lg rounded-[12px] overflow-hidden"
+            className="sneat-card w-full max-w-lg rounded-[12px] overflow-hidden max-h-[90vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-3.5 border-b border-[#C2D5CE] dark:border-[#284756] flex items-center justify-between">
+            <div className="px-5 py-3.5 border-b border-[#C2D5CE] dark:border-[#284756] flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <Keyboard className="w-4 h-4 text-[#114C5A] dark:text-[#FFC801]" />
                 <h2 className="font-display font-semibold text-base text-[#172B36] dark:text-[#F1F6F4]">
@@ -2990,7 +2992,7 @@ export const GradingView: React.FC<GradingViewProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-5 divide-y divide-[#C2D5CE] dark:divide-[#284756] text-xs">
+            <div className="p-5 divide-y divide-[#C2D5CE] dark:divide-[#284756] text-xs overflow-y-auto flex-1">
               {[
                 ['/', 'Fokus ke sel indikator / predikat target pada siswa pertama'],
                 ['Alt + J', 'Fokus ke menu Lompat ke Siswa (pada indikator/predikat aktif)'],

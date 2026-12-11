@@ -256,10 +256,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
     const total = Math.max(1, periodEnrollments.length);
     const defs: Array<{ key: 'A' | 'B' | 'C' | 'D' | '-'; label: string; color: string }> = [
-      { key: 'A', label: 'Sangat Baik (A)', color: isDark ? '#FFC801' : '#114C5A' },
-      { key: 'B', label: 'Baik (B)', color: isDark ? '#4EA8B5' : '#2A7B88' },
-      { key: 'C', label: 'Cukup (C)', color: '#FF9932' },
-      { key: 'D', label: 'Kurang (D)', color: '#DC2626' },
+      { key: 'A', label: 'Sangat Berkembang (A)', color: isDark ? '#FFC801' : '#114C5A' },
+      { key: 'B', label: 'Berkembang (B)', color: isDark ? '#4EA8B5' : '#2A7B88' },
+      { key: 'C', label: 'Cukup Berkembang (C)', color: '#FF9932' },
+      { key: 'D', label: 'Mulai Berkembang (D)', color: '#DC2626' },
       { key: '-', label: 'Belum Dinilai', color: isDark ? '#587B85' : '#9CB8AE' },
     ];
     return defs.map((def) => ({

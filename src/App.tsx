@@ -869,6 +869,7 @@ function AppShell() {
                     ? effectiveKokurikulerAssessments.filter((a) => a.studentId === students[0].id)
                     : effectiveKokurikulerAssessments
                 }
+                staffUsers={staffUsers}
               />
             )}
 

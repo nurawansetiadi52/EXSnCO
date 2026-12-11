@@ -1,6 +1,8 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
+  extractReportCity,
+  formatIndonesianDate,
   formatIndonesianWeekdayDate,
   formatOptionalNbm,
   formatSignerNbm,
@@ -16,6 +18,7 @@ import {
   KokurikulerAssessment,
   KokurikulerProject,
   SchoolSetting,
+  Student,
 } from '../types/domain';
 import { formatIndicatorScoresSummary, getPredicateLabel } from '../utils/grading';
 import {
@@ -466,6 +469,9 @@ export async function generateStudentRaporPdf(options: {
   curriculumFormat: CurriculumType;
   signerName?: string;
   signerNip?: string;
+  supervisorName?: string;
+  supervisorNip?: string;
+  students?: Student[];
   filenamePrefix?: string;
   extracurriculars?: Extracurricular[];
 }): Promise<void> {
@@ -473,23 +479,29 @@ export async function generateStudentRaporPdf(options: {
     rows,
     schoolSetting,
     period,
-    curriculumFormat,
-    signerName,
-    signerNip,
+    supervisorName,
+    supervisorNip,
+    students = [],
     filenamePrefix,
-    extracurriculars = [],
   } = options;
   if (rows.length === 0) return;
 
-  const clubMap = new Map(extracurriculars.map((ek) => [ek.id, ek]));
   const school = getSchoolHeaderSummary(schoolSetting);
   const sealPng = await getSchoolSealPngDataUrl();
+
+  const studentById = new Map<string, Student>();
+  const studentByNis = new Map<string, Student>();
+  for (const st of students) {
+    studentById.set(st.id, st);
+    if (st.nis) studentByNis.set(st.nis.trim(), st);
+  }
 
   const grouped = new Map<
     string,
     {
       studentName: string;
       studentNis: string;
+      studentNisn: string;
       studentClass: string;
       items: EnrollmentAssessment[];
     }
@@ -500,9 +512,12 @@ export async function generateStudentRaporPdf(options: {
     if (existing) {
       existing.items.push(row);
     } else {
+      const matchedStudent =
+        studentById.get(row.studentId) || studentByNis.get((row.studentNis || '').trim());
       grouped.set(row.studentId, {
         studentName: row.studentName,
         studentNis: row.studentNis,
+        studentNisn: matchedStudent?.nisn?.trim() || '-',
         studentClass: row.studentClass,
         items: [row],
       });
@@ -516,164 +531,206 @@ export async function generateStudentRaporPdf(options: {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }) as JsPdfWithTable;
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const marginX = 14;
-  const isK13 = curriculumFormat === 'Kurikulum 2013';
-  const todayFormatted = formatIndonesianWeekdayDate(new Date());
+  const frameMargin = 11.5;
+  const contentMarginX = 19.5;
+  const contentWidth = pageWidth - contentMarginX * 2;
+  const centerX = pageWidth / 2;
+
+  const reportCity = extractReportCity(school.address);
+  const reportDate = formatIndonesianDate(new Date());
+
+  const cleanSupervisorArg = (supervisorName || '').trim();
+  const resolvedManagerName =
+    school.curriculumManagerName ||
+    (cleanSupervisorArg &&
+    cleanSupervisorArg !== DEFAULT_SCHOOL_IDENTITY.defaultCurriculumManagerName
+      ? cleanSupervisorArg
+      : '') ||
+    'Okasoviana, S.Pd.';
+
+  const rawManagerNbm =
+    school.curriculumManagerName
+      ? school.curriculumManagerNbm
+      : cleanSupervisorArg &&
+          cleanSupervisorArg !== DEFAULT_SCHOOL_IDENTITY.defaultCurriculumManagerName
+        ? supervisorNip || school.curriculumManagerNbm
+        : 'NBM. 1310 4421';
+  const resolvedManagerNbm = formatOptionalNbm(rawManagerNbm);
+
+  const drawOuterFrame = () => {
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(0.45);
+    doc.rect(
+      frameMargin,
+      frameMargin,
+      pageWidth - frameMargin * 2,
+      pageHeight - frameMargin * 2
+    );
+  };
 
   studentsList.forEach((student, studentIdx) => {
     if (studentIdx > 0) {
       doc.addPage();
     }
 
-    const titleStartY = drawSchoolKop(doc, school, marginX, sealPng);
+    drawOuterFrame();
 
+    // Centered Header Block
+    doc.setTextColor(0, 0, 0);
+    doc.setFont('times', 'bold');
+    doc.setFontSize(10.5);
+    doc.text('MUHAMMADIYAH BILINGUAL FULLDAY SCHOOL', centerX, 20.5, { align: 'center' });
+    doc.text('AL ADZKIYA PRIMARY SCHOOL', centerX, 25.0, { align: 'center' });
+
+    doc.setFontSize(13);
+    doc.text('STUDENT ACADEMIC REPORT', centerX, 30.3, { align: 'center' });
+
+    const logoSize = 26;
+    const logoX = centerX - logoSize / 2;
+    const logoY = 33.5;
+    if (sealPng) {
+      doc.addImage(sealPng, 'PNG', logoX, logoY, logoSize, logoSize);
+    } else {
+      drawPdfSchoolLogoFallback(doc, centerX, logoY + logoSize / 2, logoSize / 2);
+    }
+
+    doc.setTextColor(0, 0, 0);
     doc.setFont('times', 'normal');
-    doc.setFontSize(11);
-    doc.setTextColor(15, 23, 42);
-    doc.text(
-      `Laporan Penilaian Kegiatan Ekstrakurikuler (${curriculumFormat})`,
-      pageWidth / 2,
-      titleStartY,
-      { align: 'center' }
-    );
-    doc.text(
-      `Tahun Ajaran ${period.year} \u2013 Semester ${period.semester}`,
-      pageWidth / 2,
-      titleStartY + 5.2,
-      { align: 'center' }
-    );
+    doc.setFontSize(10.5);
+    doc.text('NATIONAL CURRICULUM PROGRAM', centerX, 64.5, { align: 'center' });
 
-    const infoY = titleStartY + 13;
+    doc.setFont('times', 'bold');
+    doc.setFontSize(13);
+    doc.text('SPECIALIZATION EXTRACURRICULAR', centerX, 70.2, { align: 'center' });
+
+    // Centered Student Name Block
+    doc.setFont('times', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor(0, 0, 0);
+    doc.text('Nama :', centerX, 87.5, { align: 'center' });
+
+    doc.setFont('times', 'bold');
+    doc.setFontSize(13.5);
+    doc.setTextColor(43, 91, 132);
+    const upperName = (student.studentName || '-').toUpperCase();
+    const wrappedName = doc.splitTextToSize(upperName, contentWidth);
+    doc.text(wrappedName, centerX, 93.5, { align: 'center' });
+
+    const extraNameOffset = Math.max(0, wrappedName.length - 1) * 5.2;
+    const metaY = 102.5 + extraNameOffset;
+
+    // 2-Column Student Identity Metadata
+    doc.setFont('times', 'normal');
     doc.setFontSize(9.5);
-    doc.setFont('times', 'normal');
-    doc.text('Nama Peserta Didik', marginX, infoY);
-    doc.text(`: ${student.studentName}`, marginX + 35, infoY);
+    doc.setTextColor(0, 0, 0);
 
-    doc.text('NIS', marginX, infoY + 5.5);
-    doc.text(`: ${student.studentNis}`, marginX + 35, infoY + 5.5);
+    const leftLabelX = contentMarginX;
+    const leftValueX = contentMarginX + 49;
+    doc.text('Student ID Number', leftLabelX, metaY);
+    doc.text(`: ${student.studentNis || '-'}`, leftValueX, metaY);
 
-    doc.text('Kelas', marginX, infoY + 11);
-    doc.text(`: ${student.studentClass}`, marginX + 35, infoY + 11);
+    doc.text('National Student ID Number', leftLabelX, metaY + 4.8);
+    doc.text(`: ${student.studentNisn || '-'}`, leftValueX, metaY + 4.8);
 
-    doc.text('Tahun Ajaran', 120, infoY);
-    doc.text(`: ${period.year}`, 145, infoY);
+    const rightLabelX = contentMarginX + 84;
+    const rightValueX = rightLabelX + 28;
+    doc.text('Grade/ Semester', rightLabelX, metaY);
+    doc.text(`: ${student.studentClass || '-'}/ ${period.semester}`, rightValueX, metaY);
 
-    doc.text('Semester', 120, infoY + 5.5);
-    doc.text(`: ${period.semester}`, 145, infoY + 5.5);
+    doc.text('Academic year', rightLabelX, metaY + 4.8);
+    doc.text(`: ${period.year}`, rightValueX, metaY + 4.8);
 
-    doc.text('Kurikulum', 120, infoY + 11);
-    doc.text(`: ${curriculumFormat}`, 145, infoY + 11);
-
-    const head = [
-      isK13
-        ? [
-            'No',
-            'Ekstrakurikuler',
-            'Presensi (H/S/I/A)',
-            'Nilai',
-            'Predikat',
-            'Deskripsi Capaian',
-          ]
-        : ['No', 'Ekstrakurikuler', 'Presensi (H/S/I/A)', 'Predikat', 'Deskripsi Capaian'],
-    ];
-
-    const body = student.items.map((item, idx) => {
-      const predText = isK13
-        ? `${item.predicate} (${getPredicateLabel(item.predicate)})`
-        : getPredicateLabel(item.predicate);
-      const club = clubMap.get(item.ekskulId);
-      const indSummary = hasPositiveIndicatorScores(item.indicatorScores)
-        ? formatIndicatorScoresSummary(
-            resolveExtracurricularIndicators(item.ekskulName, club?.indicators),
-            item.indicatorScores
-          )
-        : '';
-      const ekskulLabel = indSummary ? `${item.ekskulName}\n(${indSummary})` : item.ekskulName;
-      const row = [String(idx + 1), ekskulLabel, formatAttendanceBreakdown(item)];
-      if (isK13) {
-        row.push(item.finalScore > 0 ? item.finalScore.toFixed(1) : '-');
-      }
-      row.push(predText, item.description || '-');
-      return row;
+    // 3-Column Assessment Table
+    const head = [['EKSTRAKURIKULER', 'PREDIKAT', 'KETERANGAN']];
+    const body = student.items.map((item) => {
+      const predicateText =
+        item.predicate === '-' ? 'Belum Dinilai' : getPredicateLabel(item.predicate);
+      return [item.ekskulName, predicateText, item.description || '-'];
     });
 
+    const minCellHeight =
+      student.items.length <= 2 ? 31 : student.items.length === 3 ? 22 : 14;
+
+    const firstStudentPage = doc.getNumberOfPages();
     autoTable(doc, {
-      startY: infoY + 17,
+      startY: metaY + 8.5,
       head,
       body,
       theme: 'grid',
       showHead: 'firstPage',
       styles: {
         font: 'times',
-        fontSize: 9,
-        cellPadding: { top: 2.8, right: 2.8, bottom: 2.8, left: 2.8 },
-        textColor: [15, 23, 42],
-        lineColor: [203, 213, 225],
-        lineWidth: 0.2,
-        valign: 'middle',
+        fontSize: 9.5,
+        cellPadding: { top: 2.2, right: 2.4, bottom: 3.5, left: 2.2 },
+        textColor: [0, 0, 0],
+        fillColor: [255, 255, 255],
+        lineColor: [0, 0, 0],
+        lineWidth: 0.32,
+        valign: 'top',
+        minCellHeight,
       },
       headStyles: {
-        fillColor: [30, 58, 138],
-        textColor: [255, 255, 255],
+        fillColor: [255, 255, 255],
+        textColor: [0, 0, 0],
         font: 'times',
         fontStyle: 'bold',
-        fontSize: 9,
+        fontSize: 9.5,
         halign: 'center',
         valign: 'middle',
+        lineColor: [0, 0, 0],
+        lineWidth: 0.32,
+        minCellHeight: 8.5,
+        cellPadding: { top: 2.2, right: 2.2, bottom: 2.2, left: 2.2 },
       },
-      alternateRowStyles: {
-        fillColor: [248, 250, 252],
+      columnStyles: {
+        0: { halign: 'left', cellWidth: 42 },
+        1: { halign: 'left', cellWidth: 33 },
+        2: { halign: 'left', cellWidth: contentWidth - 75 },
       },
-      columnStyles: isK13
-        ? {
-            0: { halign: 'center', cellWidth: 10 },
-            1: { halign: 'left', cellWidth: 34 },
-            2: { halign: 'left', cellWidth: 38 },
-            3: { halign: 'center', cellWidth: 14 },
-            4: { halign: 'left', cellWidth: 26 },
-            5: { halign: 'left', cellWidth: 'auto' },
-          }
-        : {
-            0: { halign: 'center', cellWidth: 10 },
-            1: { halign: 'left', cellWidth: 38 },
-            2: { halign: 'left', cellWidth: 40 },
-            3: { halign: 'left', cellWidth: 28 },
-            4: { halign: 'left', cellWidth: 'auto' },
-          },
-      margin: { top: 14, left: marginX, right: marginX, bottom: 16 },
+      margin: {
+        top: frameMargin + 8,
+        left: contentMarginX,
+        right: contentMarginX,
+        bottom: frameMargin + 10,
+      },
+      didDrawPage: (hookData) => {
+        if (hookData.pageNumber > firstStudentPage) {
+          drawOuterFrame();
+        }
+      },
     });
 
-    let sigY = (doc.lastAutoTable?.finalY ?? 90) + 12;
-    if (sigY + 38 > pageHeight - 12) {
+    let sigY = (doc.lastAutoTable?.finalY ?? 176) + 10;
+    if (sigY + 34 > pageHeight - frameMargin - 6) {
       doc.addPage();
-      sigY = 24;
+      drawOuterFrame();
+      sigY = frameMargin + 18;
     }
 
-    const contentWidth = pageWidth - marginX * 2;
-    const leftCenterX = marginX + contentWidth * 0.25;
-    const rightCenterX = marginX + contentWidth * 0.75;
+    const leftSigCenterX = contentMarginX + contentWidth * 0.245;
+    const rightSigCenterX = contentMarginX + contentWidth * 0.74;
 
     doc.setFont('times', 'normal');
     doc.setFontSize(9.5);
-    doc.setTextColor(15, 23, 42);
-    doc.setDrawColor(15, 23, 42);
+    doc.setTextColor(0, 0, 0);
+    doc.setDrawColor(0, 0, 0);
 
-    doc.text('Mengetahui,', leftCenterX, sigY, { align: 'center' });
-    doc.text('Principal', leftCenterX, sigY + 4.8, { align: 'center' });
-    drawCenteredTextWithUnderline(doc, school.principalName, leftCenterX, sigY + 24);
-    doc.text(school.principalNbm, leftCenterX, sigY + 28.8, { align: 'center' });
+    // Left column (Principal)
+    doc.text('Principal', leftSigCenterX, sigY + 4.8, { align: 'center' });
+    doc.setFont('times', 'bold');
+    drawCenteredTextWithUnderline(doc, school.principalName, leftSigCenterX, sigY + 25.5, 0.3);
+    doc.setFont('times', 'normal');
+    doc.text(school.principalNbm, leftSigCenterX, sigY + 30, { align: 'center' });
 
-    doc.text(`Dicetak ${todayFormatted}`, rightCenterX, sigY, { align: 'center' });
-    doc.text('Koordinator / Pembina Ekstrakurikuler', rightCenterX, sigY + 4.8, {
-      align: 'center',
-    });
-    drawCenteredTextWithUnderline(
-      doc,
-      signerName || 'Nurawan Setiadi',
-      rightCenterX,
-      sigY + 24
-    );
-    doc.text(formatSignerNbm(signerNip), rightCenterX, sigY + 28.8, { align: 'center' });
+    // Right column (City, Date + National Curriculum Manager)
+    doc.text(`${reportCity}, ${reportDate}`, rightSigCenterX, sigY, { align: 'center' });
+    doc.text('National Curriculum Manager', rightSigCenterX, sigY + 4.8, { align: 'center' });
+    doc.setFont('times', 'bold');
+    drawCenteredTextWithUnderline(doc, resolvedManagerName, rightSigCenterX, sigY + 25.5, 0.3);
+    doc.setFont('times', 'normal');
+    if (resolvedManagerNbm) {
+      doc.text(resolvedManagerNbm, rightSigCenterX, sigY + 30, { align: 'center' });
+    }
   });
 
   const safeDate = new Date().toISOString().slice(0, 10);

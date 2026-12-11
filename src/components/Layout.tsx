@@ -1686,8 +1686,8 @@ export const Layout: React.FC<LayoutProps> = ({
         </header>
 
         {/* Main Scroll Content + Sneat Footer */}
-        <main className="flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 pt-4 pb-5 flex flex-col justify-between gap-4">
-          <div className="space-y-3.5">
+        <main className="flex-1 w-full min-w-0 max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 pt-4 pb-5 flex flex-col justify-between gap-4">
+          <div className="space-y-3.5 min-w-0">
             {activeTab !== 'dashboard' && (
               <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 px-0.5">
                 <h1 className="font-display font-bold text-xl text-[#172B36] dark:text-[#F1F6F4] leading-tight">
@@ -1804,7 +1804,7 @@ export const Layout: React.FC<LayoutProps> = ({
               </div>
             )}
 
-            <div>{children}</div>
+            <div className="min-w-0">{children}</div>
           </div>
 
           <footer className="no-print sneat-card rounded-[12px] px-4 sm:px-5 py-3 flex flex-col md:flex-row md:items-center justify-between gap-2.5 text-xs text-[#3C5D68] dark:text-[#96B5AF]">
@@ -1883,7 +1883,7 @@ export const Layout: React.FC<LayoutProps> = ({
                   1. Skala Nilai Ekstrakurikuler
                 </p>
                 <p className="text-xs text-[#3C5D68] dark:text-[#96B5AF] mt-1">
-                  A (Sangat Baik: 90–100) · B (Baik: 80–89) · C (Cukup: 70–79) · D (Kurang: &lt;70).
+                  A (Sangat Berkembang: 90–100) · B (Berkembang: 80–89) · C (Cukup Berkembang: 70–79) · D (Mulai Berkembang: &lt;70).
                   Pembina dapat menilai berbasis indikator angka atau langsung predikat rapor.
                 </p>
               </div>

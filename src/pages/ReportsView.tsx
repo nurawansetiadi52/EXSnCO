@@ -29,6 +29,8 @@ import {
 } from 'recharts';
 import { RoleKpiReportSection } from '../components/RoleKpiReportSection';
 import {
+  extractReportCity,
+  formatIndonesianDate,
   formatIndonesianWeekdayDate,
   formatOptionalNbm,
   formatSignerNbm,
@@ -89,6 +91,7 @@ interface StudentRecapRow {
   studentId: string;
   studentName: string;
   studentNis: string;
+  studentNisn: string;
   studentClass: string;
   items: EnrollmentAssessment[];
   avgAttendancePct: number | null;
@@ -174,6 +177,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const schoolHeader = getSchoolHeaderSummary(schoolSetting);
   const todayFormatted = formatIndonesianWeekdayDate(new Date());
+  const reportCity = extractReportCity(schoolHeader.address);
+  const reportDateFormatted = formatIndonesianDate(new Date());
   const hasSchoolWideFilterAccess =
     isSchoolCoordinator(user.role) || user.role === 'national_curriculum_manager';
 
@@ -195,6 +200,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const isAllExtracurricularsRekap =
     ekskulFilter === 'Semua' && user.role !== 'pembina' && !assignedClassKey;
 
+  const curriculumManagerStaff = useMemo(
+    () => staffUsers.find((u) => u.role === 'national_curriculum_manager') || null,
+    [staffUsers]
+  );
+
   const resolvedCoordinatorName =
     user.role === 'extracurricular_division'
       ? user.displayName ||
@@ -215,12 +225,29 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         schoolHeader.curriculumManagerName ||
         DEFAULT_SCHOOL_IDENTITY.defaultCurriculumManagerName
       : schoolHeader.curriculumManagerName ||
+        curriculumManagerStaff?.displayName ||
         DEFAULT_SCHOOL_IDENTITY.defaultCurriculumManagerName;
 
   const resolvedSupervisorNip =
     user.role === 'national_curriculum_manager'
       ? user.nip || schoolHeader.curriculumManagerNbm
-      : schoolHeader.curriculumManagerNbm;
+      : schoolHeader.curriculumManagerNbm || curriculumManagerStaff?.nip;
+
+  const studentReportManagerName =
+    schoolHeader.curriculumManagerName ||
+    (user.role === 'national_curriculum_manager' ? user.displayName : '') ||
+    curriculumManagerStaff?.displayName ||
+    'Okasoviana, S.Pd.';
+
+  const studentReportManagerNbm = formatOptionalNbm(
+    schoolHeader.curriculumManagerName
+      ? schoolHeader.curriculumManagerNbm
+      : user.role === 'national_curriculum_manager' && user.displayName
+      ? user.nip || schoolHeader.curriculumManagerNbm
+      : curriculumManagerStaff?.displayName
+      ? curriculumManagerStaff.nip || schoolHeader.curriculumManagerNbm
+      : 'NBM. 1310 4421'
+  );
 
   const ekskulMetaMap = useMemo(() => {
     const map = new Map<string, { indicators: string[]; pembinaName: string; category: string }>();
@@ -337,6 +364,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   // Student-aggregated rows for Tabel Rekap Capaian Siswa
   const studentRecapRows = useMemo<StudentRecapRow[]>(() => {
+    const studentById = new Map<string, Student>();
+    const studentByNis = new Map<string, Student>();
+    for (const st of students) {
+      studentById.set(st.id, st);
+      if (st.nis) studentByNis.set(st.nis.trim(), st);
+    }
+
     const map = new Map<string, EnrollmentAssessment[]>();
     for (const row of filtered) {
       const existing = map.get(row.studentId);
@@ -350,6 +384,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     const result: StudentRecapRow[] = [];
     for (const [studentId, items] of map.entries()) {
       const first = items[0];
+      const matchedStudent =
+        studentById.get(studentId) || studentByNis.get((first.studentNis || '').trim());
       const sortedItems = [...items].sort((a, b) => {
         const diff = PREDICATE_RANK[b.predicate] - PREDICATE_RANK[a.predicate];
         if (diff !== 0) return diff;
@@ -395,6 +431,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         studentId,
         studentName: first.studentName,
         studentNis: first.studentNis,
+        studentNisn: matchedStudent?.nisn?.trim() || '-',
         studentClass: first.studentClass,
         items: sortedItems,
         avgAttendancePct,
@@ -407,7 +444,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     }
 
     return result.sort((a, b) => a.studentName.localeCompare(b.studentName, 'id'));
-  }, [filtered]);
+  }, [filtered, students]);
 
   // 4 Summary KPI Metrics
   const summaryMetrics = useMemo(() => {
@@ -465,10 +502,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       counts[row.predicate] = (counts[row.predicate] || 0) + 1;
     }
     return [
-      { name: 'Sangat Baik (A)', key: 'A', jumlah: counts.A, color: isDark ? '#FFC801' : '#114C5A' },
-      { name: 'Baik (B)', key: 'B', jumlah: counts.B, color: isDark ? '#4EA8B5' : '#2A7B88' },
-      { name: 'Cukup (C)', key: 'C', jumlah: counts.C, color: '#FF9932' },
-      { name: 'Kurang (D)', key: 'D', jumlah: counts.D, color: '#DC2626' },
+      { name: 'Sangat Berkembang (A)', key: 'A', jumlah: counts.A, color: isDark ? '#FFC801' : '#114C5A' },
+      { name: 'Berkembang (B)', key: 'B', jumlah: counts.B, color: isDark ? '#4EA8B5' : '#2A7B88' },
+      { name: 'Cukup Berkembang (C)', key: 'C', jumlah: counts.C, color: '#FF9932' },
+      { name: 'Mulai Berkembang (D)', key: 'D', jumlah: counts.D, color: '#DC2626' },
       { name: 'Belum Dinilai', key: '-', jumlah: counts['-'], color: isDark ? '#587B85' : '#9CB8AE' },
     ];
   }, [filtered, isDark]);
@@ -550,6 +587,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         curriculumFormat,
         signerName: user.displayName,
         signerNip: user.nip,
+        supervisorName: resolvedSupervisorName,
+        supervisorNip: resolvedSupervisorNip,
+        students,
         extracurriculars,
       });
       onNotify('Dokumen Rapor Siswa (.pdf) berhasil dibuat dan diunduh.');
@@ -582,6 +622,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       curriculumFormat,
       signerName: user.displayName,
       signerNip: user.nip,
+      supervisorName: resolvedSupervisorName,
+      supervisorNip: resolvedSupervisorNip,
+      students,
       extracurriculars,
     });
     onNotify(`Rapor PDF untuk ${studentName} berhasil diunduh.`);
@@ -797,10 +840,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             className="px-2.5 py-1.5 text-sm rounded-lg sneat-input"
           >
             <option value="Semua">Semua Predikat</option>
-            <option value="A">Sangat Baik (A)</option>
-            <option value="B">Baik (B)</option>
-            <option value="C">Cukup (C)</option>
-            <option value="D">Kurang / Perlu Bimbingan (D)</option>
+            <option value="A">Sangat Berkembang (A)</option>
+            <option value="B">Berkembang (B)</option>
+            <option value="C">Cukup Berkembang (C)</option>
+            <option value="D">Mulai Berkembang (D)</option>
             <option value="-">Belum Dinilai (-)</option>
           </select>
 
@@ -927,7 +970,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         <div className="sneat-card rounded-[12px] p-3.5 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-[#3C5D68] dark:text-[#96B5AF]">
-              Dominasi Predikat Sangat Baik
+              Dominasi Predikat Sangat Berkembang
             </p>
             <p className="font-display font-bold text-xl text-[#172B36] dark:text-[#F1F6F4] mt-1 tabular-nums">
               {summaryMetrics.veryGoodPct}%
@@ -1995,116 +2038,104 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   )}
                 </div>
               ) : (
-                <div className="space-y-4 max-w-4xl mx-auto">
+                <div className="space-y-5 max-w-[794px] mx-auto">
                   {groupedStudentsForPreview.map((st, pageIndex) => (
                     <div
                       key={st.studentId}
-                      className={`bg-white text-[#0F172A] p-6 sm:p-8 rounded-lg border border-[#D4DBE5] shadow-sm font-serif print:border-none print:shadow-none print:p-0 ${
+                      className={`bg-white text-black px-8 sm:px-11 py-8 sm:py-10 border-[1.5px] border-black shadow-sm font-serif print:shadow-none print:max-w-none print:px-9 print:py-8 ${
                         pageIndex > 0 ? 'print:break-before-page' : ''
                       }`}
                     >
-                      <ReportKopHeader schoolHeader={schoolHeader} />
+                      {/* Centered Header Block */}
+                      <div className="text-center text-black leading-snug">
+                        <p className="font-bold uppercase text-[13px] sm:text-[14px] tracking-[0.02em]">
+                          MUHAMMADIYAH BILINGUAL FULLDAY SCHOOL
+                        </p>
+                        <p className="font-bold uppercase text-[13px] sm:text-[14px] tracking-[0.02em] mt-0.5">
+                          AL ADZKIYA PRIMARY SCHOOL
+                        </p>
+                        <p className="font-bold uppercase text-[16px] sm:text-[18px] tracking-[0.02em] mt-0.5">
+                          STUDENT ACADEMIC REPORT
+                        </p>
 
-                      <div className="text-center text-[15px] leading-snug mb-4">
-                        <p>Laporan Penilaian Kegiatan Ekstrakurikuler ({curriculumFormat})</p>
-                        <p>
-                          Tahun Ajaran {currentPeriod.year} &ndash; Semester {currentPeriod.semester}
+                        <img
+                          src="/assets/aistudio/LOGO_ALADZKIYA_E-RAPOR_aadb6d05.png"
+                          alt="Logo SD MBF Al Adzkiya"
+                          className="w-24 h-24 sm:w-28 sm:h-28 mx-auto my-3.5 object-contain"
+                        />
+
+                        <p className="uppercase text-[13px] sm:text-[14px] tracking-[0.02em]">
+                          NATIONAL CURRICULUM PROGRAM
+                        </p>
+                        <p className="font-bold uppercase text-[16px] sm:text-[18px] tracking-[0.02em] mt-0.5">
+                          SPECIALIZATION EXTRACURRICULAR
                         </p>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[12.5px] mb-4">
-                        <div>
-                          <p>
-                            <span className="inline-block w-32 text-[#334155]">Nama Peserta Didik</span>:{' '}
-                            {st.studentName}
-                          </p>
-                          <p>
-                            <span className="inline-block w-32 text-[#334155]">NIS</span>:{' '}
-                            {st.studentNis}
-                          </p>
-                          <p>
-                            <span className="inline-block w-32 text-[#334155]">Kelas</span>:{' '}
-                            {st.studentClass}
-                          </p>
+                      {/* Centered Student Name */}
+                      <div className="text-center mt-8 mb-6">
+                        <p className="text-[13px] text-black">Nama :</p>
+                        <p className="mt-1 text-[17px] sm:text-[19px] font-bold uppercase tracking-[0.02em] text-[#2B5B84]">
+                          {st.studentName}
+                        </p>
+                      </div>
+
+                      {/* 2-Column Student Identity Row */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 text-[12.5px] text-black mb-3.5">
+                        <div className="space-y-1">
+                          <div className="flex">
+                            <span className="w-44 shrink-0">Student ID Number</span>
+                            <span>: {st.studentNis || '-'}</span>
+                          </div>
+                          <div className="flex">
+                            <span className="w-44 shrink-0">National Student ID Number</span>
+                            <span>: {st.studentNisn || '-'}</span>
+                          </div>
                         </div>
-                        <div>
-                          <p>
-                            <span className="inline-block w-28 text-[#334155]">Tahun Ajaran</span>:{' '}
-                            {currentPeriod.year}
-                          </p>
-                          <p>
-                            <span className="inline-block w-28 text-[#334155]">Semester</span>:{' '}
-                            {currentPeriod.semester}
-                          </p>
-                          <p>
-                            <span className="inline-block w-28 text-[#334155]">Kurikulum</span>:{' '}
-                            {curriculumFormat}
-                          </p>
+                        <div className="space-y-1">
+                          <div className="flex">
+                            <span className="w-32 shrink-0">Grade/ Semester</span>
+                            <span>
+                              : {st.studentClass || '-'}/ {currentPeriod.semester}
+                            </span>
+                          </div>
+                          <div className="flex">
+                            <span className="w-32 shrink-0">Academic year</span>
+                            <span>: {currentPeriod.year}</span>
+                          </div>
                         </div>
                       </div>
 
-                      <table className="w-full border-collapse text-[12px] border border-[#CBD5E1] font-serif">
+                      {/* 3-Column Assessment Table */}
+                      <table className="w-full border-collapse border border-black text-[12.5px] text-black font-serif">
                         <thead>
-                          <tr className="bg-[#1E3A8A] text-white font-bold text-center">
-                            <th className="border border-[#CBD5E1] py-2 px-2 text-center align-middle w-10">
-                              No
+                          <tr className="bg-white text-black font-bold text-center">
+                            <th className="border border-black py-2 px-2.5 text-center align-middle w-[25%] uppercase">
+                              EKSTRAKURIKULER
                             </th>
-                            <th className="border border-[#CBD5E1] py-2 px-2.5 text-center align-middle">
-                              Ekstrakurikuler
+                            <th className="border border-black py-2 px-2.5 text-center align-middle w-[20%] uppercase">
+                              PREDIKAT
                             </th>
-                            <th className="border border-[#CBD5E1] py-2 px-2.5 text-center align-middle">
-                              Presensi (H/S/I/A)
-                            </th>
-                            {curriculumFormat === 'Kurikulum 2013' && (
-                              <th className="border border-[#CBD5E1] py-2 px-2 text-center align-middle w-14">
-                                Nilai
-                              </th>
-                            )}
-                            <th className="border border-[#CBD5E1] py-2 px-2.5 text-center align-middle">
-                              Predikat
-                            </th>
-                            <th className="border border-[#CBD5E1] py-2 px-2.5 text-center align-middle">
-                              Deskripsi Capaian
+                            <th className="border border-black py-2 px-2.5 text-center align-middle w-[55%] uppercase">
+                              KETERANGAN
                             </th>
                           </tr>
                         </thead>
                         <tbody>
-                          {st.items.map((item, idx) => {
-                            const indSummary = getRowIndicatorSummary(item);
+                          {st.items.map((item) => {
+                            const predicateText =
+                              item.predicate === '-'
+                                ? 'Belum Dinilai'
+                                : getPredicateLabel(item.predicate);
                             return (
-                              <tr
-                                key={`${item.ekskulId}_${item.id}`}
-                                className={`align-middle ${
-                                  idx % 2 === 1 ? 'bg-[#F8FAFC]' : 'bg-white'
-                                }`}
-                              >
-                                <td className="border border-[#CBD5E1] py-2 px-2 text-center align-middle">
-                                  {idx + 1}
+                              <tr key={`${item.ekskulId}_${item.id}`} className="bg-white align-top">
+                                <td className="border border-black p-2.5 pb-12 text-left align-top">
+                                  {item.ekskulName}
                                 </td>
-                                <td className="border border-[#CBD5E1] py-2 px-2.5 text-left align-middle">
-                                  <span>{item.ekskulName}</span>
-                                  {indSummary && (
-                                    <span className="block text-[11px] text-[#334155] mt-0.5 leading-snug">
-                                      ({indSummary})
-                                    </span>
-                                  )}
+                                <td className="border border-black p-2.5 pb-12 text-left align-top whitespace-nowrap">
+                                  {predicateText}
                                 </td>
-                                <td className="border border-[#CBD5E1] py-2 px-2.5 text-left align-middle whitespace-nowrap">
-                                  H {item.attendanceCount}/{item.totalMeetings} | S{' '}
-                                  {item.sickCount ?? 0} | I {item.permissionCount ?? 0} | A{' '}
-                                  {item.alphaCount ?? 0}
-                                </td>
-                                {curriculumFormat === 'Kurikulum 2013' && (
-                                  <td className="border border-[#CBD5E1] py-2 px-2 text-center align-middle">
-                                    {item.finalScore > 0 ? item.finalScore.toFixed(1) : '-'}
-                                  </td>
-                                )}
-                                <td className="border border-[#CBD5E1] py-2 px-2.5 text-left align-middle whitespace-nowrap">
-                                  {curriculumFormat === 'Kurikulum Merdeka'
-                                    ? getPredicateLabel(item.predicate)
-                                    : `${item.predicate} (${getPredicateLabel(item.predicate)})`}
-                                </td>
-                                <td className="border border-[#CBD5E1] py-2 px-2.5 text-left align-middle leading-snug">
+                                <td className="border border-black p-2.5 pb-12 text-left align-top leading-snug">
                                   {item.description || '-'}
                                 </td>
                               </tr>
@@ -2113,20 +2144,27 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         </tbody>
                       </table>
 
-                      <div className="grid grid-cols-2 gap-8 pt-8 text-[13px] text-[#0F172A] text-center break-inside-avoid">
+                      {/* 2-Column Signature Block */}
+                      <div className="grid grid-cols-2 gap-8 mt-9 text-[12.5px] text-black text-center break-inside-avoid">
                         <div>
-                          <p>Mengetahui,</p>
-                          <p className="mb-14">Principal</p>
-                          <p className="underline underline-offset-2">{schoolHeader.principalName}</p>
+                          <p className="invisible" aria-hidden="true">
+                            {reportCity}, {reportDateFormatted}
+                          </p>
+                          <p className="mb-16">Principal</p>
+                          <p className="font-bold underline underline-offset-2">
+                            {schoolHeader.principalName}
+                          </p>
                           <p>{schoolHeader.principalNbm}</p>
                         </div>
                         <div>
-                          <p>Dicetak {todayFormatted}</p>
-                          <p className="mb-14">Koordinator / Pembina Ekstrakurikuler</p>
-                          <p className="underline underline-offset-2">
-                            {user.displayName || 'Nurawan Setiadi'}
+                          <p>
+                            {reportCity}, {reportDateFormatted}
                           </p>
-                          <p>{formatSignerNbm(user.nip)}</p>
+                          <p className="mb-16">National Curriculum Manager</p>
+                          <p className="font-bold underline underline-offset-2">
+                            {studentReportManagerName}
+                          </p>
+                          {studentReportManagerNbm && <p>{studentReportManagerNbm}</p>}
                         </div>
                       </div>
                     </div>

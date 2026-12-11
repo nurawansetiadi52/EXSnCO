@@ -531,7 +531,7 @@ function buildEkskulCoordinatorReport(ctx: BuildRoleKpiInput): RoleKpiReport {
     {
       id: 'eks_krd_ab',
       code: 'KPI-EKS-04',
-      title: 'Capaian Predikat Baik & Sangat Baik (A/B)',
+      title: 'Capaian Predikat Berkembang & Sangat Berkembang (A/B)',
       category: 'Capaian Belajar',
       actualValue: abPct,
       targetValue: 85,
@@ -1011,7 +1011,7 @@ function buildEkskulWaliKelasReport(ctx: BuildRoleKpiInput): RoleKpiReport {
       recommendation:
         abPct < 85 && graded.length > 0
           ? 'Motivasi siswa dengan predikat C/D agar lebih aktif pada kegiatan ekskul.'
-          : 'Mayoritas siswa kelas memperoleh predikat Baik/Sangat Baik.',
+          : 'Mayoritas siswa kelas memperoleh predikat Berkembang/Sangat Berkembang.',
     },
   ];
 
@@ -1123,7 +1123,7 @@ function buildEkskulStudentReport(ctx: BuildRoleKpiInput): RoleKpiReport {
     {
       id: 'eks_sis_ab',
       code: 'KPI-EKS-03',
-      title: 'Capaian Predikat Baik / Sangat Baik (A/B)',
+      title: 'Capaian Predikat Berkembang / Sangat Berkembang (A/B)',
       category: 'Capaian Belajar',
       actualValue: abPct,
       targetValue: 100,
@@ -1134,7 +1134,7 @@ function buildEkskulStudentReport(ctx: BuildRoleKpiInput): RoleKpiReport {
       recommendation:
         abPct < 100 && graded.length > 0
           ? 'Perhatikan catatan pembina untuk meningkatkan indikator praktik.'
-          : 'Semua unit ekstrakurikuler meraih predikat Baik/Sangat Baik.',
+          : 'Semua unit ekstrakurikuler meraih predikat Berkembang/Sangat Berkembang.',
     },
     {
       id: 'eks_sis_final',

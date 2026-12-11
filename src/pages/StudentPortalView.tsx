@@ -36,6 +36,7 @@ interface StudentPortalViewProps {
   extracurriculars: Extracurricular[];
   kokurikulerProjects?: KokurikulerProject[];
   kokurikulerAssessments?: KokurikulerAssessment[];
+  staffUsers?: UserProfile[];
 }
 
 function getKokurikulerBadgeTone(scale: KokurikulerScale): string {
@@ -62,8 +63,13 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
   extracurriculars,
   kokurikulerProjects = [],
   kokurikulerAssessments = [],
+  staffUsers = [],
 }) => {
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>('Semua');
+  const curriculumManagerStaff = useMemo(
+    () => staffUsers.find((u) => u.role === 'national_curriculum_manager') || null,
+    [staffUsers]
+  );
 
   const availablePeriods = useMemo(() => {
     const map = new Map<string, string>();
@@ -185,6 +191,9 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 schoolSetting,
                 period: activePeriod,
                 curriculumFormat: 'Kurikulum Merdeka',
+                supervisorName: curriculumManagerStaff?.displayName,
+                supervisorNip: curriculumManagerStaff?.nip,
+                students: linkedStudent ? [linkedStudent] : [],
                 filenamePrefix: 'rapor_ekskul_siswa',
                 extracurriculars,
               });
