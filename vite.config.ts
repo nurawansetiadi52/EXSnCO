@@ -38,7 +38,7 @@ export default defineConfig(() => {
     },
     build: {
       outDir: 'dist',
-      chunkSizeWarningLimit: 500,
+      chunkSizeWarningLimit: 700,
       rolldownOptions: {
         output: {
           codeSplitting: {
@@ -52,7 +52,6 @@ export default defineConfig(() => {
                 name: 'vendor-firebase',
                 test: /node_modules[\\/](firebase|@firebase)/,
                 priority: 25,
-                maxSize: 450000,
               },
               {
                 name: 'vendor-charts',
@@ -71,9 +70,8 @@ export default defineConfig(() => {
               },
               {
                 name: 'vendor-pdf',
-                test: /node_modules[\\/](jspdf|jspdf-autotable|fflate|fast-png)/,
+                test: /node_modules[\\/](jspdf|jspdf-autotable|fflate|fast-png|iobuffer)/,
                 priority: 15,
-                maxSize: 450000,
               },
               {
                 name: 'vendor-xlsx',
@@ -89,7 +87,6 @@ export default defineConfig(() => {
                 name: 'vendor-common',
                 test: /node_modules/,
                 priority: 1,
-                maxSize: 450000,
               },
             ],
           },
