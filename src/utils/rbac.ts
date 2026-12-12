@@ -145,7 +145,7 @@ export function canAccessTab(
   subTab?: KokurikulerSubTab
 ): boolean {
   if (role === 'siswa') {
-    return tab === 'student_portal';
+    return tab === 'student_portal' || tab === 'user_guide';
   }
 
   switch (tab) {
@@ -153,6 +153,7 @@ export function canAccessTab(
     case 'students':
     case 'extracurriculars':
     case 'reports':
+    case 'user_guide':
       return true;
     case 'student_portal':
       return isAdminRole(role);

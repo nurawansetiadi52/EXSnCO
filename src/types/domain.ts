@@ -288,7 +288,8 @@ export type ActiveTab =
   | 'signature_stamp'
   | 'student_portal'
   | 'settings'
-  | 'reset_data';
+  | 'reset_data'
+  | 'user_guide';
 
 export interface RolePreviewConfig {
   mode: 'role' | 'user';

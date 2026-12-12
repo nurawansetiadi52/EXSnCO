@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   Bell,
+  BookOpen,
   BookOpenCheck,
   CalendarCheck2,
   ChevronDown,
@@ -114,7 +115,8 @@ type NavKey =
   | 'settings_school'
   | 'settings_access'
   | 'signature_stamp'
-  | 'reset_data';
+  | 'reset_data'
+  | 'user_guide';
 
 interface SearchResultItem {
   id: string;
@@ -139,6 +141,7 @@ const TAB_TO_DEFAULT_KEY: Record<ActiveTab, NavKey> = {
   student_portal: 'student_portal',
   settings: 'settings_school',
   reset_data: 'reset_data',
+  user_guide: 'user_guide',
 };
 
 function getRoleLabel(role: UserProfile['role']): string {
@@ -511,6 +514,14 @@ export const Layout: React.FC<LayoutProps> = ({
                 },
               ]
             : []),
+          {
+            id: 'page_user_guide',
+            title: 'Petunjuk Penggunaan Aplikasi',
+            subtitle: 'Panduan interaktif step-by-step sesuai role Anda',
+            category: 'Halaman',
+            tab: 'user_guide',
+            navKey: 'user_guide',
+          },
         ]
       : [
           {
@@ -520,6 +531,14 @@ export const Layout: React.FC<LayoutProps> = ({
             category: 'Halaman',
             tab: 'student_portal',
             navKey: 'student_portal',
+          },
+          {
+            id: 'page_siswa_user_guide',
+            title: 'Petunjuk Penggunaan Aplikasi',
+            subtitle: 'Panduan langkah demi langkah untuk Siswa & Orang Tua',
+            category: 'Halaman',
+            tab: 'user_guide',
+            navKey: 'user_guide',
           },
         ];
 
@@ -629,6 +648,8 @@ export const Layout: React.FC<LayoutProps> = ({
       ? 'TTD & Cap Sekolah'
       : activeTab === 'reset_data'
       ? 'Reset Data Uji Coba'
+      : activeTab === 'user_guide'
+      ? 'Petunjuk Penggunaan Aplikasi'
       : 'Pengaturan Sekolah & Hak Akses';
 
   const menuItemClass = (isActive: boolean, isCompact: boolean) =>
@@ -1027,6 +1048,20 @@ export const Layout: React.FC<LayoutProps> = ({
                   )}
                 </>
               )}
+
+              {renderSectionHeading('Panduan', isCompact)}
+
+              <button
+                type="button"
+                onClick={() => navigateTo('user_guide', 'user_guide')}
+                title={isCompact ? 'Petunjuk Penggunaan' : undefined}
+                className={menuItemClass(activeNavKey === 'user_guide', isCompact)}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <BookOpen className="w-[18px] h-[18px] shrink-0" />
+                  {!isCompact && <span className="truncate">Petunjuk Penggunaan</span>}
+                </span>
+              </button>
             </>
           ) : (
             <>
@@ -1045,6 +1080,18 @@ export const Layout: React.FC<LayoutProps> = ({
                 <span className="flex items-center gap-2.5 min-w-0">
                   <UserCheck className="w-[18px] h-[18px] shrink-0" />
                   {!isCompact && <span className="truncate">Portal Siswa &amp; Ortu</span>}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigateTo('user_guide', 'user_guide')}
+                title={isCompact ? 'Petunjuk Penggunaan' : undefined}
+                className={menuItemClass(activeNavKey === 'user_guide', isCompact)}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <BookOpen className="w-[18px] h-[18px] shrink-0" />
+                  {!isCompact && <span className="truncate">Petunjuk Penggunaan</span>}
                 </span>
               </button>
             </>
@@ -1430,6 +1477,21 @@ export const Layout: React.FC<LayoutProps> = ({
               })}
             </div>
 
+            {/* Step-by-Step User Guide Quick Trigger */}
+            <button
+              type="button"
+              onClick={() => navigateTo('user_guide', 'user_guide')}
+              aria-label="Buka petunjuk penggunaan aplikasi step by step"
+              title="Petunjuk Penggunaan Step-by-Step"
+              className={`p-2 rounded-full transition-colors cursor-pointer shrink-0 ${
+                activeTab === 'user_guide'
+                  ? 'bg-[#7367F0] text-white'
+                  : 'text-[#444050] dark:text-[#CFCBE4] hover:bg-[#F3F2F7] dark:hover:bg-[#373B53]'
+              }`}
+            >
+              <BookOpen className="w-[18px] h-[18px]" />
+            </button>
+
             {/* Light / Dark Mode Toggle */}
             <button
               type="button"
@@ -1621,6 +1683,16 @@ export const Layout: React.FC<LayoutProps> = ({
                       </button>
                     )}
 
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => navigateTo('user_guide', 'user_guide')}
+                      className="w-full flex items-center gap-2.5 px-4 py-2 text-sm font-medium text-[#444050] dark:text-[#CFCBE4] hover:bg-[#F3F2F7] dark:hover:bg-[#373B53] cursor-pointer"
+                    >
+                      <BookOpen className="w-4 h-4 text-[#7367F0] dark:text-[#9E95F5]" />
+                      <span>Petunjuk Penggunaan</span>
+                    </button>
+
                     {canViewPortal && (
                       <button
                         type="button"
@@ -1777,6 +1849,13 @@ export const Layout: React.FC<LayoutProps> = ({
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 shrink-0">
               <button
                 type="button"
+                onClick={() => navigateTo('user_guide', 'user_guide')}
+                className="font-semibold text-[#7367F0] dark:text-[#9E95F5] hover:underline transition-colors cursor-pointer"
+              >
+                Petunjuk Step-by-Step
+              </button>
+              <button
+                type="button"
                 onClick={() => setGuideModalOpen(true)}
                 className="font-medium text-[#6D6B77] dark:text-[#9699B5] hover:text-[#7367F0] dark:hover:text-[#9E95F5] transition-colors cursor-pointer"
               >
@@ -1856,7 +1935,17 @@ export const Layout: React.FC<LayoutProps> = ({
                 </p>
               </div>
             </div>
-            <div className="px-5 py-3 border-t border-[#E6E6EC] dark:border-[#434968] flex justify-end">
+            <div className="px-5 py-3 border-t border-[#E6E6EC] dark:border-[#434968] flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setGuideModalOpen(false);
+                  navigateTo('user_guide', 'user_guide');
+                }}
+                className="text-xs font-semibold text-[#7367F0] dark:text-[#9E95F5] hover:underline cursor-pointer"
+              >
+                Buka Petunjuk Step-by-Step →
+              </button>
               <button
                 type="button"
                 onClick={() => setGuideModalOpen(false)}

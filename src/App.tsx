@@ -38,6 +38,9 @@ const StudentPortalView = lazy(() =>
 const StudentsView = lazy(() =>
   import('./pages/StudentsView').then((m) => ({ default: m.StudentsView }))
 );
+const UserGuideView = lazy(() =>
+  import('./pages/UserGuideView').then((m) => ({ default: m.UserGuideView }))
+);
 import { getSchoolHeaderSummary } from './services/exportService';
 import {
   fetchAcademicPeriods,
@@ -886,7 +889,8 @@ function AppShell() {
               />
             )}
 
-          {(activeTab === 'student_portal' || effectiveUser.role === 'siswa') &&
+          {(activeTab === 'student_portal' ||
+            (effectiveUser.role === 'siswa' && activeTab !== 'user_guide')) &&
             canAccessTab(effectiveUser.role, 'student_portal') && (
               <StudentPortalView
                 user={effectiveUser}
@@ -965,6 +969,16 @@ function AppShell() {
                 }}
               />
             )}
+
+          {activeTab === 'user_guide' && canAccessTab(effectiveUser.role, 'user_guide') && (
+            <UserGuideView
+              user={effectiveUser}
+              schoolSetting={schoolSetting}
+              activePeriod={activePeriod}
+              onNavigate={handleSelectTab}
+              onNotify={notify}
+            />
+          )}
         </Suspense>
       )}
 
